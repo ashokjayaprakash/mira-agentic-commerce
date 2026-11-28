@@ -6,6 +6,11 @@ business facts a per-call rule cannot see. Built for the AgntID Agent Security C
 
 Prototype only: in-memory sample data, fake money, no real customers.
 
+## Submission
+
+- **Presentation slides:** [Google Slides](https://docs.google.com/presentation/d/1Oj_ZwLd7PrmE4aRa66v8HEVCN4q7u06Tct082CU1ESw/edit?usp=sharing)
+- **Demo video:** [Google Drive](https://drive.google.com/file/d/1ljJft-EwepxAhJm8Myt8LjgNUfpRYurq/view?usp=sharing)
+
 ## Start here (reviewers)
 
 | Read | For |
