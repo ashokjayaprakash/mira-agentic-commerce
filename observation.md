@@ -592,6 +592,22 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   confirmed (the probe's check was intent-denied twice).
 - Proposed, not done: honest fallback when the handoff tool is unavailable; broader amount pattern.
 
+### O39. Regression fixed: ineligible return offered for confirmation through AgntID (10:1x)
+
+- User, AgntID on: "Please check if I can return the sneakers in my order ord_1004." → app showed a confirmation card
+  ("Create a return for the sneakers in order ord_1004 · Refund undefined EUR"); on "Yes", `create_return` failed in
+  the backend (`audit-a756ca72c533`, `corr-1795860794386325174`). No wrong write, but the offer was wrong.
+- Cause (our O33 change): through AgntID the check returns only `answer` + `approved_facts`, no `eligible` flag, so
+  `eligible !== false` held every checked item.
+- Fix (`src/agent.ts` `eligibleReturn`): hold a return only on positive eligibility. DIRECT: `eligible: true` with
+  `refund_amount`. Through AgntID: the facts state an amount ("24 EUR", "€95", "EUR 95", "95 euros") and contain no
+  "not eligible / outside / expired / already returned / not delivered" wording.
+- Verified through AgntID, 2 runs each: sneakers `ord_1004` → no card, "not eligible … outside the return window";
+  joggers `ord_1001` → card "Create a return for the joggers in order ord_1001; Refund 24 EUR …". DIRECT scenarios
+  J1 J2 J3 UC1b: 10 calls, 0 DIFF.
+- Lesson: through the output shield the app has to read meaning from model-written facts, which is brittle; a
+  structured `eligible` flag in the released result would remove the guesswork (same root cause as O14, O31).
+
 ## Open items
 
 - [ ] O37: check the `destination` rule on `mira.issue_refund` (store-credit refund was allowed)

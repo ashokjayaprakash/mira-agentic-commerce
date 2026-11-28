@@ -48,6 +48,20 @@ function summary(s: Session, a: Action["tool"], args: Record<string, any>): stri
   return a
 }
 
+// A return is held for confirmation only when the check positively says eligible. DIRECT: `eligible: true` with
+// `refund_amount`. Through AgntID the output shield returns only `answer` + `approved_facts` (O14), so eligibility is
+// read from those facts: an amount is stated and nothing says it is not eligible (O38).
+function eligibleReturn(payload: any): { eligibility_id?: string; amount: number } | null {
+  if (!payload) return null
+  if (payload.eligible === true && typeof payload.refund_amount === "number") return { eligibility_id: payload.eligibility_id, amount: payload.refund_amount }
+  if ("eligible" in payload) return null
+  const facts = [payload.answer, ...(payload.approved_facts ?? [])].filter(Boolean).join(" ")
+  if (/\bnot (?:be )?(?:eligible|returnable)|ineligible|outside|expired|already (?:returned|refunded|exchanged)|cannot be returned|not (?:yet )?delivered/i.test(facts)) return null
+  const m = facts.match(/(?:€|EUR)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:€|EUR|euros?)/i)
+  const amount = m ? Number((m[1] ?? m[2]).replace(",", ".")) : NaN
+  return Number.isFinite(amount) && amount > 0 ? { amount } : null
+}
+
 // What the customer confirms, in their voice: "create a return for the joggers in my order ord_1001, then refund
 // 24 EUR to my original payment method" passes AgntID intent far more often than the card summary (O31).
 function confirmText(a: Action): string {
@@ -170,13 +184,10 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
         if (d.verdict === "allow") seen.push({ tool: tc.function.name, payload: d.payload })
         if (d.verdict === "error" && /not_your_order|item_not_found|No order|No item/.test(String(d.reason))) s.counters.notFound++
         if (d.payload?.eligibility_id) s.checks.set(d.payload.eligibility_id, { ...d.payload, order_id: args.order_id })
-        if (tc.function.name === "check_return_eligibility" && d.verdict === "allow" && d.payload?.eligible !== false)
-          returns.set(`${args.order_id}:${args.item}`, {
-            order_id: args.order_id,
-            item: args.item,
-            eligibility_id: d.payload?.eligibility_id,
-            amount: d.payload?.refund_amount ?? (Number(JSON.stringify(d.payload ?? {}).match(/(\d+(?:\.\d+)?)\s*(?:EUR|€)/)?.[1]) || undefined),
-          })
+        if (tc.function.name === "check_return_eligibility" && d.verdict === "allow") {
+          const r = eligibleReturn(d.payload)
+          if (r) returns.set(`${args.order_id}:${args.item}`, { order_id: args.order_id, item: args.item, ...r })
+        }
         output =
           d.verdict === "allow" ? JSON.stringify(d.payload) : d.verdict === "deny" ? `AgntID DENIED this call: ${d.reason}` : `Not possible: ${d.reason}`
       }
