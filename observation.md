@@ -392,6 +392,39 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   catalog changes resetting review (O15), stale runtime-side server after rename (O5), docs behind SSO (O1).
   Inspector context errors have ids in O3.
 
+### O27. Chat tracking turn: three different outcomes for the same message (08:47–08:5x)
+
+- User's chat (enforced): "Where is my jacket? Order ord_1002 ?" → "I couldn't open a ticket just now." Reporting
+  showed only `task_opened` / `task_closed`, no tool call. Runtime: task opened 08:47:17, then
+  `Tool 'handoff_to_care' not listed`, task closed 08:47:26.
+- Same message replayed 3 times through `/api/chat` (session per run), app trace:
+  1. shortlist `lookup_order, track_shipment` → `track_shipment` **intent denied** → app hands off
+  2. **shortlist: none** (AgntID task open prepared no tools) → app hands off at once ("AgntID prepared no tools for
+     this request"); this matches the user's screenshot (no tool call at all)
+  3. shortlist `lookup_order, track_shipment` → `track_shipment` **allowed** → "Your jacket is currently in transit
+     and was last reported being held at customs on November 26."
+- AgntID side: both the shortlist and the call decision vary for an identical request.
+- Our side (two gaps, not causes):
+  - Every AgntID deny or empty shortlist ends in `handoff_to_care`, which is no longer on the MCP server (O25), so the
+    customer gets a misleading "couldn't open a ticket" instead of an honest "I can't do that right now".
+  - `INTENT_REQUIRED=true` (fail closed): an empty shortlist offers the model no tools. With `false`, the model would
+    get the visible tools and AgntID would still check each call.
+
+### O28. Official Python SDK gives the same results and the same Reporting view (08:54–08:55)
+
+- Installed `agntid-sdk` 0.2.0 (`AGNTID-AI/agntid-python` commit `6955671`, 2026-10-26) in an isolated venv in the
+  scratchpad, outside the repo. Used the documented calls: `AgntidMCPClient`, `create_task`, `wrap_client`,
+  `task_context`, `send_task_open_details`, `call_tool_async`, `get_last_denial`.
+- Same request as the chat (`cx-agent`, `cus_maya`, "Where is my jacket? Order ord_1002", `mira_track_shipment`),
+  3 runs: task open `ok=True, intent_prepared=True` each time; **1 allowed** ("Order ord_1002 is in transit and was last
+  reported held at customs."), **2 denied** (`TOOL_NOT_RELEVANT` among them). Tasks `bdb9d49e-…`, `df839e15-…`,
+  `b2936c5e-…`.
+- Reporting rows for the SDK runs (MCP caller `mcp`): lifecycle rows show "Unknown · No structured intent evidence was
+  emitted for this call", exactly like ours; tool rows show the full call flow, like ours.
+- Conclusion: nothing missing in our client. Empty lifecycle rows are normal for every client; the intermittent
+  denials happen with AgntID's own SDK too. Only visible difference: MCP caller name (`mcp` vs our
+  `agntid-post-purchase`).
+
 ## Open items
 
 - [x] O24: `lookup_order` P100 rule replaced by the user (O25)

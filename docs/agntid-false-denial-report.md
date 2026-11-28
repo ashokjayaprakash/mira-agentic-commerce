@@ -25,6 +25,9 @@ requested calls that the intent stage denies.
     refund 24 EUR to my original payment method.") and 4/10 (one message: "Return the joggers from order ord_1001
     and refund 24 EUR to my original payment method."); `issue_refund` follows the same pattern
 - Same denial reproduces in the portal Inspector (`mcp-inspector`), so it is not our client.
+- Same pattern with your Python SDK (`agntid-sdk` 0.2.0, commit `6955671`, documented quick-start calls): the
+  `track_shipment` request above was allowed 1 of 3 and denied 2 of 3 (tasks `bdb9d49e-c0a2-47a5-b842-4fccd7f4ccde`,
+  `df839e15-9de4-442b-9ca7-337fe891a2d8`, `b2936c5e-b0f9-4fa8-944e-1d4c0a3223f7`, 08:54–08:55 UTC).
 - It is not only writes. Read `track_shipment {customer_id, order_id: "ord_1002"}` for "Where is my jacket? Order
   ord_1002" passed 0/5 twice (and 1/3 in a probe): each failure is either `intent_parsing=failed` or
   `intent_output_shield=failed` after the tool ran. Meanwhile `lookup_order` for "Show my orders" passes 5/5 and
