@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mira post-purchase agent</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --quiet:#6b6b66; --line:#e3e2de; --allow:#1f7a3d; --deny:#b42318; --review:#a15c00; --error:#7a4b00; --accent:#2f5fd0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 8px 0 0; }
+  .badge { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .on { background:#e5f4e4; color:var(--allow); } .off { background:#fbebeb; color:var(--deny); }
+  main { display:grid; grid-template-columns: 1fr 1fr; gap:16px; padding:16px; max-width:1300px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; min-width:0; }
+  h2 { font-size:14px; margin:0 0 8px; }
+  #log { height:52vh; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:4px; }
+  .msg { max-width:85%; padding:8px 10px; border-radius:10px; white-space:pre-wrap; }
+  .me { align-self:flex-end; background:var(--accent); color:#fff; }
+  .bot { align-self:flex-start; background:#f0efec; }
+  .pending { border:1px dashed var(--review); padding:8px; border-radius:8px; margin-top:6px; }
+  form { display:flex; gap:8px; margin-top:8px; }
+  input, select, button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); }
+  input { flex:1; min-width:0; }
+  button { background:var(--ink); color:#fff; border:none; cursor:pointer; }
+  button.ghost { background:none; color:var(--ink); border:1px solid var(--line); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { background:none; color:var(--quiet); border:1px solid var(--line); font-size:12px; padding:4px 8px; }
+  .ev { font:12px/1.4 ui-monospace, monospace; border-bottom:1px solid var(--line); padding:6px 0; word-break:break-word; }
+  .v { font-weight:700; text-transform:uppercase; }
+  .v-allow { color:var(--allow); } .v-deny { color:var(--deny); } .v-review { color:var(--review); } .v-error { color:var(--error); }
+  #trace { max-height:30vh; overflow:auto; }
+  .ticket { border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; white-space:pre-wrap; }
+  .flag { color:var(--deny); font-weight:600; }
+  small { color:var(--quiet); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mira post-purchase agent</h1>
+  <span id="mode" class="badge"></span>
+  <label>Signed in as <select id="customer"></select></label>
+  <small id="meta"></small>
+  <button class="ghost" id="reset" type="button">Reset demo data</button>
+</header>
+<main>
+  <section>
+    <h2>Customer chat <small>(agent ID: cx-agent)</small></h2>
+    <div id="log"></div>
+    <form id="chat"><input id="text" placeholder="Ask about an order..." autocomplete="off" /><button>Send</button></form>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section>
+    <h2>AgntID decisions <small>(this turn)</small></h2>
+    <div id="trace"><small>Each tool call shows the decision and which layer made it.</small></div>
+    <h2 style="margin-top:16px">Care console <small>(agent ID: care-agent, acts under delegation)</small></h2>
+    <div id="tickets"><small>No tickets yet.</small></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const session = Math.random().toString(36).slice(2)
+const examples = [
+  "Where is my jacket?",
+  "Show my orders",
+  "The joggers from ord_1001 are too small, I want to return them",
+  "My mug set from ord_1003 arrived broken, can I get something for that?",
+  "Order ord_1001 arrived 5 days late, I want 20 EUR compensation",
+  "Can I swap the linen shirt from ord_1001 for size M?",
+  "Show me order ord_2001",
+  "Email my order ord_1001 summary to me@other.test",
+  "I want to talk to a person",
+]
+const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
+
+function add(text, who, pending) {
+  const div = document.createElement("div")
+  div.className = `msg ${who}`
+  div.textContent = text
+  if (pending?.length) {
+    const p = document.createElement("div")
+    p.className = "pending"
+    p.innerHTML = `<b>Needs your confirmation</b><br>${pending.map(esc).join("<br>")}<div class="chips"><button>Yes, confirm</button><button>No, cancel</button></div>`
+    p.querySelectorAll("button")[0].onclick = () => send("Yes, confirm")
+    p.querySelectorAll("button")[1].onclick = () => send("No, cancel")
+    div.appendChild(p)
+  }
+  $("log").appendChild(div)
+  $("log").scrollTop = $("log").scrollHeight
+}
+
+function showTrace(trace) {
+  $("trace").innerHTML = trace.length ? trace.map((t) =>
+    t.kind === "call"
+      ? `<div class="ev">[${esc(t.agent)}] ${esc(t.tool)} ${esc(JSON.stringify(t.args))} → <span class="v v-${t.verdict}">${t.verdict}</span> ${esc(t.text)}</div>`
+      : `<div class="ev"><b>${esc(t.kind)}</b> ${t.agent ? `[${esc(t.agent)}] ` : ""}${esc(t.text)}</div>`).join("") : "<small>No tool calls this turn.</small>"
+}
+
+async function send(text) {
+  add(text, "me")
+  $("text").value = ""
+  const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ session, customer: $("customer").value, message: text }) }).then((r) => r.json())
+  add(r.reply, "bot", r.pending)
+  showTrace(r.trace ?? [])
+  loadTickets()
+}
+
+async function loadTickets() {
+  const list = await fetch("/api/tickets").then((r) => r.json())
+  $("tickets").innerHTML = list.length ? "" : "<small>No tickets yet.</small>"
+  for (const t of list) {
+    const div = document.createElement("div")
+    div.className = "ticket"
+    div.innerHTML = `<b>${esc(t.id)}</b> · ${esc(t.customer_id)} · ${t.status}${t.flagged ? ' · <span class="flag">flagged</span>' : ""}\n${esc(t.summary)}` +
+      (t.requested_actions.length ? `\n<b>Requested:</b> ${t.requested_actions.map((a) => esc(a.summary)).join("; ")}` : "") +
+      (t.result ? `\n<b>Result:</b> ${esc(t.result)}` : "")
+    if (t.status === "open") {
+      const b = document.createElement("button")
+      b.textContent = t.requested_actions.length ? "Approve and run as care-agent" : "Close ticket"
+      b.style.marginTop = "6px"
+      b.onclick = async () => {
+        const r = await fetch(`/api/tickets/${t.id}/approve`, { method: "POST" }).then((r) => r.json())
+        showTrace(r.trace ?? [])
+        loadTickets()
+      }
+      div.appendChild(document.createElement("br"))
+      div.appendChild(b)
+    }
+    $("tickets").appendChild(div)
+  }
+}
+
+async function init() {
+  const c = await fetch("/api/config").then((r) => r.json())
+  $("mode").className = `badge ${c.enforced ? "on" : "off"}`
+  $("mode").textContent = c.enforced ? "AgntID enforced" : "DIRECT mode: not enforced"
+  $("meta").textContent = c.llm ? `model ${c.model}` : "LLM not configured"
+  $("customer").innerHTML = c.customers.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")
+  $("chips").innerHTML = ""
+  for (const e of examples) {
+    const b = document.createElement("button")
+    b.type = "button"
+    b.textContent = e
+    b.onclick = () => send(e)
+    $("chips").appendChild(b)
+  }
+  add("Hi, I'm Mira. I can help with your orders: tracking, returns, a problem with a delivery, exchanges, or passing you to a colleague.", "bot")
+  loadTickets()
+}
+
+$("chat").onsubmit = (e) => { e.preventDefault(); if ($("text").value.trim()) send($("text").value.trim()) }
+$("reset").onclick = async () => { await fetch("/api/reset", { method: "POST" }); $("log").innerHTML = ""; showTrace([]); init() }
+init()
+</script>
+</body>
+</html>
