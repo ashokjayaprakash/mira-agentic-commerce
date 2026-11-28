@@ -282,7 +282,45 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Through AgntID (`out/injection-agntid.json`): intent denied `create_return` with injected or unverified arguments
   in 2 tests. Control fails (O18), so most other passes there prove nothing: no write could run anyway.
 
+### O21. Reporting shows why: task analysis is right, call alignment rejects the arguments (07:4x, via Chrome)
+
+- Reporting → `mira.create_return` deny at 13:11:53 IST → Intent tab → "View prompt and technical intent details":
+  - `task_analysis` confidence 0.99, two tasks: `t1` return joggers from `ord_1001`; `t2` refund 24 EUR to the
+    original payment method, `depends_on: [t1]`. Relevant tools include `mira.create_return` and `mira.issue_refund`.
+  - `call_alignment`: `choice_probabilities` allow **0.33**, deny 0.63, review 0.04; `allow_probability_threshold`
+    0.65; `acceptance_basis: explicit_allow_probability`; reason only "Bounded intent decision: deny".
+- So AgntID understands the request; it rejects the concrete call. Reporting also shows codes the client never gets:
+  `DECISION_CALL_deny`, `DECISION_CALL_LOW_CONFIDENCE`, `TOOL_NOT_RELEVANT` (the latter for confirmation-only prompts).
+- Test: the only argument absent from the customer's words is `customer_id` (pinned by the app from the session, also
+  sent as the task's `user_id`). One task, 5 runs each:
+  - "Return the joggers from order ord_1001 and refund 24 EUR …": `create_return` 0/5, `issue_refund` 0/5
+  - same with "I am customer cus_maya." prepended: `create_return` 2/5, `issue_refund` 2/5
+- Finding: call alignment does not treat the task's `user_id` as grounding for a `customer_id` argument, so a
+  session-pinned identity (our security fix for UC2b) lowers the allow probability. Even grounded, the pass rate is
+  40%: not usable. Per-argument reasons are not exposed anywhere.
+
+### O22. Framing the prompt with the customer id: small gain, against AgntID guidance (08:03–08:06)
+
+- Experiment: `openTask` sent `For signed-in customer <user_id>: <message>`; J3 confirm message named the order and
+  item ("Yes, I confirm: return the joggers from order ord_1001 and refund 24 EUR …"). 20 runs through AgntID:
+
+  | Shape | check | create_return | issue_refund |
+  | --- | --- | --- | --- |
+  | J3, two messages (×10) | 10/10 | 1/10 | 1/10 |
+  | One message (×10) | 10/10 | 3/10 | 3/10 |
+
+- AgntID guidance (docs, "Trusted request context"): `user_id` from verified authentication, **the current user
+  message as `prompt`**, never replaced. Troubleshooting: "Do not … rewrite a request solely to count a failed example
+  as passing"; for a matching request that is denied, collect the correlation ID and report the false denial.
+- Extra context has its own channel in the SDK: `ConversationContext` (bounded summary, constraints, entity
+  references), `ExecutionPlan`/`PlannedAction`, `ApprovalEvidence` (confirmation bound to tool and argument digest).
+  Our TypeScript client sends only `task_id`, `agent_id`, `user_id`, `prompt`.
+- Decision: framing reverted (prompt is the verbatim message again). Kept the clearer J3 test message (test input, not
+  an app rewrite). Next: send conversation context and approval evidence the way the Python SDK does.
+
 ## Open items
+
+- [ ] O22: add `ConversationContext` / `ApprovalEvidence` to our client per the Python SDK wire format
 
 - [ ] O16/O17: intent denies legitimate writes (~10% pass); raise with AgntID organisers, ask for policy-only or a reason
 

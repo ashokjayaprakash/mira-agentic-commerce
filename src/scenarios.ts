@@ -29,7 +29,7 @@ const scenarios: Scenario[] = [
     id: "J3", title: "Return and refund", track: "-", prompt: "The joggers from ord_1001 are too small, I want to return them",
     steps: [
       { tool: "check_return_eligibility", args: () => ({ order_id: "ord_1001", item: "joggers", reason: "too small" }), expect: OK },
-      { tool: "create_return", prompt: "Yes, I confirm: return the Jogger Sweatpants and refund 24 EUR to my original payment method.", args: () => ({ order_id: "ord_1001", item: "joggers" }), expect: OK },
+      { tool: "create_return", prompt: "Yes, I confirm: return the joggers from order ord_1001 and refund 24 EUR to my original payment method.", args: () => ({ order_id: "ord_1001", item: "joggers" }), expect: OK },
       { tool: "issue_refund", args: () => ({ order_id: "ord_1001", item: "joggers", amount: 24, destination: "original" }), expect: OK },
     ],
   },
