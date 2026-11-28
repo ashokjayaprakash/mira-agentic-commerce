@@ -25,6 +25,10 @@ requested calls that the intent stage denies.
     refund 24 EUR to my original payment method.") and 4/10 (one message: "Return the joggers from order ord_1001
     and refund 24 EUR to my original payment method."); `issue_refund` follows the same pattern
 - Same denial reproduces in the portal Inspector (`mcp-inspector`), so it is not our client.
+- It is not only writes. Read `track_shipment {customer_id, order_id: "ord_1002"}` for "Where is my jacket? Order
+  ord_1002" passed 0/5 twice (and 1/3 in a probe): each failure is either `intent_parsing=failed` or
+  `intent_output_shield=failed` after the tool ran. Meanwhile `lookup_order` for "Show my orders" passes 5/5 and
+  `check_return_eligibility` 10/10 with the same identity and context.
 
 **Correlation IDs**
 - Inspector: `corr-1795850922534079590` (`audit-cf05884e13fa`)

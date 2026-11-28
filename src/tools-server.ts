@@ -100,9 +100,12 @@ export const TOOLS: Array<{ name: string; write: boolean; description: string; s
   },
 ]
 
+// Demo scope (observation O24): the MCP server offers only these. The other definitions stay in TOOLS for later.
+const IN_SCOPE = new Set(["lookup_order", "track_shipment", "check_return_eligibility", "create_return", "issue_refund"])
+
 function mcpServer() {
   const server = new McpServer({ name: "agntid-tools", version: "0.0.1" })
-  for (const t of TOOLS) {
+  for (const t of TOOLS.filter((x) => IN_SCOPE.has(x.name))) {
     // MCP hints for AgntID's action classifier. No tool deletes data; handoff_to_care is not a write for the
     // confirmation flow but does persist a care ticket, so it is not read-only.
     const annotations = {

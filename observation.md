@@ -337,7 +337,52 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Verdict: no meaningful change versus verbatim prompts (O17: 0–1/5). Everything AgntID's guidance offers a direct
   integration is now in place. Remaining denials are false denials to report (draft message prepared).
 
+### O24. Scope set to the Mira agent's 5 tools; lookup and tracking enabled (08:2x, portal via Chrome)
+
+- Portal changes (all reversible, each with a reason):
+  - Manually disabled: `mira.create_exchange`, `mira.check_appeasement_eligibility`, `mira.check_exchange_options`
+    (were enabled by profile; out of scope) and `host.check_return_eligibility` (stale duplicate, O5).
+  - `mira.lookup_order` and `mira.track_shipment`: corrections operation `OTHER` → `READ`, effects → `READ` only
+    (were `DATA_EXFILTRATION, DESTRUCTIVE, EXTERNAL_SERVICE_CALL, READ, STATE_PERSISTENCE, WRITE` and
+    `STATE_PERSISTENCE, WRITE`), then approved.
+- Runtime scope v71: visible `mira_check_return_eligibility`, `mira_create_return`, `mira_issue_refund`,
+  `mira_lookup_order`, `mira_track_shipment` (+ `host_check_return_eligibility` until its disable syncs).
+- Snapshot 08:25:15 UTC: exactly those 5 `mira.*` actions visible; `host.check_return_eligibility` is
+  `MANUALLY_DISABLED`. The monitor watched the log line, which did not repeat; the snapshot is authoritative.
+- Per-agent tool scoping is not available: the visual policy editor offers input constraints only; Rego documents only
+  `input.tool.inputs.*`; Identity → Agents "does not allow or block tool calls". So the scope applies to every agent.
+- An existing `lookup_order` policy (P100, created ~3 h earlier, not by this session) requires `order_id` to start
+  with "ord" and `customer_id` length 1–100. Kept as is.
+- Through AgntID, 5 runs each:
+  - J1 "Show my orders" → `lookup_order {}`: **policy denied 5/5**. The P100 rule needs an `order_id`, so listing all
+    orders is blocked by design of that rule (a policy demo, but it blocks the journey).
+  - J2 "Where is my jacket? Order ord_1002" → `track_shipment`: **intent denied 4/5**, allowed 1/5. Same false-denial
+    pattern as O21, now also on a read (`check_return_eligibility` passes 10/10).
+
+### O25. New lookup policy works; tracking blocked by intent and the output shield; MCP trimmed to 5 tools (08:3x)
+
+- User replaced the `lookup_order` P100 rule (`order_id` optional, must start with `ord_` when given; customer
+  check) and added a `track_shipment` rule; both loaded at 08:32:31 (`Loaded policy agntid.tools.mira.lookup_order`,
+  `…track_shipment`).
+- `src/tools-server.ts`: the MCP server now registers only `lookup_order`, `track_shipment`,
+  `check_return_eligibility`, `create_return`, `issue_refund` (`IN_SCOPE`); other definitions stay in `TOOLS`.
+  Runtime restart: `Pushed v2 capabilities for 'mira-commerce' (accepted=5 rejected=0 total=5)`. As in O15, the
+  catalog change reset `issue_refund`, `lookup_order`, `track_shipment` to `PENDING_REVIEW`; label corrections
+  survived; re-approved via the portal; all 5 visible again.
+- Through AgntID, 5 runs each (before and after the trim, same result):
+  - J1 "Show my orders" → `lookup_order`: **5/5 allowed** (policy fix works).
+  - Negative `lookup_order {order_id: "xyz"}` ("Show me order xyz"): denied 2/2; by policy before the trim, by
+    intent after it (intent runs first, so which layer denies varies).
+  - J2 "Where is my jacket? Order ord_1002" → `track_shipment`: **0/5** before, **0/5** after; per call either
+    `intent_parsing=failed` or `intent_output_shield=failed` → `tool_execution=failed` (tool ran, output withheld).
+    One of 3 probe calls passed end to end.
+- Our runner labels an output-shield failure `error/backend`; it is an AgntID decision, not our backend.
+- DIRECT scenarios for out-of-scope tools now fail as unknown tools (expected while trimmed).
+
 ## Open items
+
+- [x] O24: `lookup_order` P100 rule replaced by the user (O25)
+- [ ] O25: report `track_shipment` false denials and output-shield withholding to AgntID
 
 - [x] O22: `execution_context` added per the Python SDK wire format (O23); `ApprovalEvidence` n/a without delegation
 - [ ] O23: send the false-denial report to the AgntID organisers
