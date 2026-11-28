@@ -27,6 +27,9 @@
   .pill { background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 13px; font-size:13px; font-weight:500; }
   .pill:hover:not(:disabled) { background:var(--soft); }
   select.pill { appearance:none; cursor:pointer; text-align:center; }
+  .switch { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:500; }
+  .switch::after { content:""; width:30px; height:18px; border-radius:99px; background:radial-gradient(circle at 9px 9px,#fff 6px,transparent 7px) var(--line); }
+  .switch[aria-checked="true"]::after { background:radial-gradient(circle at 21px 9px,#fff 6px,transparent 7px) var(--ok); }
   .primary { background:var(--ink); color:#fff; border:1px solid var(--ink); border-radius:999px; padding:7px 16px; font-size:13px; font-weight:600; }
 
   #scroll { flex:1; overflow-y:auto; scroll-behavior:smooth; }
@@ -91,6 +94,7 @@
 <header>
   <div class="wrap">
     <div class="brand"><b>Mira</b><span id="mode" class="status">Connecting…</span></div>
+    <button id="agntid" class="pill switch" type="button" role="switch" aria-checked="false" title="Demo only: turn AgntID enforcement on or off">AgntID</button>
     <select id="customer" class="pill" aria-label="Signed in as"></select>
     <button id="reset" class="pill" type="button" title="Reset demo data">Reset</button>
   </div>
@@ -252,7 +256,7 @@ function render(r) {
 
 function setBusy(value) {
   busy = value
-  for (const node of [$("customer"), $("reset")]) node.disabled = value
+  for (const node of [$("customer"), $("reset"), $("agntid")]) node.disabled = value
   $("send").disabled = value || !$("text").value.trim()
 }
 
@@ -289,11 +293,36 @@ function newChat() {
   $("text").focus()
 }
 
+let llm = true
+function showMode(enforced) {
+  $("agntid").setAttribute("aria-checked", String(enforced))
+  $("mode").className = `status ${enforced ? "on" : "off"}`
+  $("mode").textContent = !llm ? "Chat offline: no LLM configured" : enforced ? "Protected by AgntID" : "Direct mode: not enforced"
+}
+
+$("agntid").onclick = async () => {
+  if (busy) return
+  const enforced = $("agntid").getAttribute("aria-checked") !== "true"
+  setBusy(true)
+  $("mode").textContent = "Switching…"
+  try {
+    const res = await fetch("/api/mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ enforced }) })
+    const r = await res.json()
+    if (!res.ok) throw new Error(r.reply)
+    showMode(r.enforced)
+    newChat()
+  } catch {
+    showMode(!enforced)
+    $("mode").textContent = "Couldn't switch: is AgntID running?"
+  }
+  setBusy(false)
+}
+
 async function init() {
   const c = await fetch("/api/config").then((r) => r.json())
   customers = c.customers
-  $("mode").className = `status ${c.enforced ? "on" : "off"}`
-  $("mode").textContent = !c.llm ? "Chat offline: no LLM configured" : c.enforced ? "Protected by AgntID" : "Direct mode: not enforced"
+  llm = c.llm
+  showMode(c.enforced)
   $("customer").replaceChildren(...customers.map((x) => new Option(x.name, x.id)))
   newChat()
   toShop({ type: "ready" })

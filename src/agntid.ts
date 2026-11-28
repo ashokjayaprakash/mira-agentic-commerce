@@ -87,10 +87,9 @@ export class Gate {
     public tools: ToolInfo[],
   ) {}
 
-  static async connect(): Promise<Gate> {
-    const enforced = Boolean(config.agntidUrl)
+  static async connect(enforced = Boolean(config.agntidUrl)): Promise<Gate> {
     const client = new Client({ name: "agntid-post-purchase", version: "0.0.1" })
-    await client.connect(new StreamableHTTPClientTransport(new URL(enforced ? config.agntidUrl : config.toolsUrl)))
+    await client.connect(new StreamableHTTPClientTransport(new URL(enforced ? config.agntidUrl || "http://localhost:8082/mcp" : config.toolsUrl)))
     const listed = (await client.listTools()).tools.filter((t) => !t.name.startsWith("agntid_"))
     const gate = new Gate(client, enforced, [])
     // The runtime may prefix tool names with its server id; we address tools by their base name.

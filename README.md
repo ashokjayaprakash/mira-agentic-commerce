@@ -52,7 +52,8 @@ The chat needs an OpenAI-compatible LLM: `OPENAI_API_KEY` (and `MODEL_ID`), or O
    `http://host.docker.internal:7300/mcp`. On Linux the container needs
    `extra_hosts: ["host.docker.internal:host-gateway"]` in the compose file.
 5. Write the policies in [`policies.md`](policies.md). Test one in the MCP Inspector first.
-6. Set `AGNTID_MCP_URL=http://localhost:8082/mcp` in `.env` and restart. The header shows "Protected by AgntID".
+6. Set `AGNTID_MCP_URL=http://localhost:8082/mcp` in `.env` and restart. The header shows "Protected by AgntID". The AgntID switch in the chat header
+   flips this at runtime for demos (uses `AGNTID_MCP_URL`, else `http://localhost:8082/mcp`); restart goes back to `.env`.
 7. Run `npm run scenarios`. Every row shows the decision, the layer that made it, and PASS or DIFF against the
    expectation. DIFF rows are finding candidates; the CSV in `out/` has the brief's log fields.
 

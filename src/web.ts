@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { AGENT_LIMITS, config, THRESHOLDS } from "./config.js"
-import type { Gate } from "./agntid.js"
+import { Gate } from "./agntid.js"
 import { approveTicket, handleMessage, newSession, type Session } from "./agent.js"
 import { db, resetStore } from "./store.js"
 
@@ -29,6 +29,14 @@ export function startWeb(gate: Gate) {
         res.writeHead(200, { "content-type": "text/html" }).end(readFileSync(store))
       } else if (url === "/api/config") {
         json(res, 200, { enforced: gate.enforced, llm: config.llmConfigured, model: config.model, limits: AGENT_LIMITS, thresholds: THRESHOLDS, customers: db.customers })
+      } else if (url === "/api/mode" && req.method === "POST") {
+        // Demo switch for AgntID on/off. JSON only, so another website can't flip it with a plain form post.
+        if (req.headers["content-type"] !== "application/json") return void res.writeHead(415).end()
+        const { enforced } = await body(req)
+        gate = await Gate.connect(Boolean(enforced)) // on failure the current gate stays
+        sessions.clear() // nothing pending carries across modes
+        console.log(`agntid → switched from the UI: ${gate.enforced ? "enforced" : "DIRECT mode, NOTHING is enforced"}`)
+        json(res, 200, { enforced: gate.enforced })
       } else if (url === "/api/chat" && req.method === "POST") {
         const { session, customer, message } = await body(req)
         const key = `${session}:${customer}`
