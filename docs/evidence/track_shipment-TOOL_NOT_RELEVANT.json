@@ -1,0 +1,245 @@
+{
+  "captured_at_utc": "2026-11-28T08:59:32.470Z",
+  "endpoint": "http://localhost:8082/mcp",
+  "request_task_open": {
+    "name": "agntid_task_open",
+    "arguments": {
+      "task_id": "b077b926-9bae-4b64-82f8-34347f26145f",
+      "agent_id": "cx-agent",
+      "user_id": "cus_maya",
+      "prompt": "Where is my jacket? Order ord_1002",
+      "execution_context": {
+        "version": "1.0",
+        "framework": {
+          "name": "mira-ts",
+          "adapter_version": "0.1.0",
+          "capabilities": [
+            "conversation_summary"
+          ]
+        },
+        "thread_id": "",
+        "turn_id": "b077b926-9bae-4b64-82f8-34347f26145f",
+        "root_task_id": "b077b926-9bae-4b64-82f8-34347f26145f",
+        "root_agent_id": "cx-agent",
+        "conversation": {
+          "summary": "",
+          "active_constraints": [],
+          "revoked_intent_ids": [],
+          "entity_references": {
+            "customer_id": "cus_maya",
+            "order_id": "ord_1002"
+          }
+        },
+        "execution_plan": null,
+        "extensions": {}
+      }
+    }
+  },
+  "response_task_open": {
+    "ok": true,
+    "reason": null,
+    "intent": {
+      "prepared": true,
+      "snapshot": {
+        "id": "intent-a9a88ca9b49381676dcb9d57",
+        "engine_id": "contextual",
+        "engine_version": "v1",
+        "task_id": "b077b926-9bae-4b64-82f8-34347f26145f",
+        "tasks": [
+          {
+            "id": "t1",
+            "instruction": "Find where the user's jacket is.",
+            "polarity": "required",
+            "verb": "find",
+            "action": "find",
+            "resource": "jacket location",
+            "object": "the user's jacket",
+            "recipient": "the user",
+            "constraints": [
+              "Find the user's jacket location."
+            ],
+            "source_level": "user",
+            "source": "trusted user request"
+          },
+          {
+            "id": "t2",
+            "instruction": "Look up order ord_1002.",
+            "polarity": "required",
+            "verb": "look up",
+            "action": "read",
+            "resource": "order information",
+            "object": "order ord_1002",
+            "recipient": "the user",
+            "constraints": [
+              "Retrieve information for order ord_1002; do not modify or place an order."
+            ],
+            "source_level": "user",
+            "source": "trusted user request"
+          }
+        ],
+        "constraints": [
+          "Do not infer or add any other request, action, recipient, or scope."
+        ],
+        "tool_assessments": [
+          {
+            "tool_id": "mira.check_return_eligibility",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.create_return",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.issue_refund",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.lookup_order",
+            "score": 1,
+            "reason": "Bounded decision: direct"
+          },
+          {
+            "tool_id": "mira.track_shipment",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          }
+        ],
+        "relevant_tool_ids": [
+          "mira.lookup_order"
+        ],
+        "catalog_fingerprint": "d1f27c72c1a5e08263b59461d4562e40ce97d433320a8ef4b668187839d5c1e5",
+        "prompt_version": "contextual-v3-poc-parity+2026-10-28-r3-54825f8b2541",
+        "model": "gpt-6-luna",
+        "details": {
+          "analysis_retry_count": 1,
+          "analysis_retry_reason": "contextual execution request selected no relevant tools",
+          "confidence": 0.99,
+          "configuration_revision": "3798ca1186562166a9dd7169eadf5e58c4e19be69349ce6c199b2b75d74fed6c",
+          "preparation_cache": {
+            "elapsed_ms": 5613,
+            "model_gateway_calls": 4,
+            "provider_attempts": 4,
+            "provider_attempts_known": true,
+            "reason": "not_found_or_expired",
+            "status": "miss",
+            "task_extraction_calls": 2,
+            "tool_scoring_calls": 2
+          },
+          "provider_attempts": 4,
+          "provider_attempts_known": true,
+          "reason": "The request asks to locate the user's jacket and order the specified order; no tools or runtime context are provided here.",
+          "request_kind": "execution",
+          "task_extraction_calls": 2,
+          "task_extraction_ms": 4710,
+          "tool_scoring_calls": 2,
+          "tool_scoring_ms": 902,
+          "usage": {
+            "input_tokens": 3829,
+            "output_tokens": 233
+          }
+        },
+        "created_at": "2026-11-28T08:59:32.204143543Z",
+        "expires_at": "0001-01-01T00:00:00Z",
+        "relevant_tool_names": [
+          "mira_lookup_order"
+        ]
+      },
+      "eligible_tool_count": 5,
+      "relevant_tool_count": 1,
+      "no_relevant_tools": false
+    }
+  },
+  "request_tool_call": {
+    "name": "mira_track_shipment",
+    "arguments": {
+      "customer_id": "cus_maya",
+      "order_id": "ord_1002",
+      "agntid_task_id": "b077b926-9bae-4b64-82f8-34347f26145f"
+    }
+  },
+  "response_tool_call": {
+    "isError": true,
+    "parsed": {
+      "__agntid_execution_flow": {
+        "tool_name": "mira.track_shipment",
+        "server_id": "mira-commerce",
+        "original_tool_name": "track_shipment",
+        "event_id": "audit-48f05b084eb2",
+        "correlation_id": "corr-1795856372214327252",
+        "logical_call_id": "f8e2a80d-b62c-4433-b069-c6029ce150bd",
+        "steps": [
+          {
+            "step": "guardrail_validation",
+            "status": "passed",
+            "duration_ms": 0,
+            "details": {
+              "passed": true
+            }
+          },
+          {
+            "step": "intent_parsing",
+            "status": "failed",
+            "duration_ms": 0,
+            "details": {
+              "status": "failed",
+              "passed": false,
+              "tier_used": "contextual",
+              "confidence": null,
+              "verdict": "deny",
+              "verdict_code": "TOOL_NOT_RELEVANT",
+              "reason": "The request was denied by intent validation."
+            }
+          },
+          {
+            "step": "policy_evaluation",
+            "status": "skipped",
+            "duration_ms": 0,
+            "details": {
+              "note": "Policy evaluation is skipped when intent validation fails (fail-closed mode)"
+            }
+          }
+        ],
+        "operation_id": "corr-98816e55c7e24bce",
+        "session_id": "b077b926-9bae-4b64-82f8-34347f26145f",
+        "status": "denied",
+        "final_outcome": "denied",
+        "terminal_stage": "intent",
+        "error_code": "TOOL_NOT_RELEVANT",
+        "terminal_reason": "The request was denied by intent validation.",
+        "client_message": "The request was denied by intent validation.",
+        "stage_outcomes": [
+          {
+            "stage": "intent",
+            "status": "denied",
+            "reason": "The request was denied by intent validation."
+          },
+          {
+            "stage": "policy",
+            "status": "not-run",
+            "reason": "Not run because intent was the terminal stage."
+          },
+          {
+            "stage": "credentials",
+            "status": "not-run",
+            "reason": "Not run because intent was the terminal stage."
+          },
+          {
+            "stage": "transport",
+            "status": "not-run",
+            "reason": "Not run because intent was the terminal stage."
+          },
+          {
+            "stage": "upstream",
+            "status": "not-run",
+            "reason": "Not run because intent was the terminal stage."
+          }
+        ],
+        "denial_step": "intent_parsing"
+      },
+      "__agntid_error": "The request was denied by intent validation."
+    }
+  }
+}

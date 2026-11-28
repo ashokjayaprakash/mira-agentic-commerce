@@ -1,0 +1,314 @@
+{
+  "captured_at_utc": "2026-11-28T08:59:26.580Z",
+  "endpoint": "http://localhost:8082/mcp",
+  "request_task_open": {
+    "name": "agntid_task_open",
+    "arguments": {
+      "task_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b",
+      "agent_id": "cx-agent",
+      "user_id": "cus_maya",
+      "prompt": "Where is my jacket? Order ord_1002",
+      "execution_context": {
+        "version": "1.0",
+        "framework": {
+          "name": "mira-ts",
+          "adapter_version": "0.1.0",
+          "capabilities": [
+            "conversation_summary"
+          ]
+        },
+        "thread_id": "",
+        "turn_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b",
+        "root_task_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b",
+        "root_agent_id": "cx-agent",
+        "conversation": {
+          "summary": "",
+          "active_constraints": [],
+          "revoked_intent_ids": [],
+          "entity_references": {
+            "customer_id": "cus_maya",
+            "order_id": "ord_1002"
+          }
+        },
+        "execution_plan": null,
+        "extensions": {}
+      }
+    }
+  },
+  "response_task_open": {
+    "ok": true,
+    "reason": null,
+    "intent": {
+      "prepared": true,
+      "snapshot": {
+        "id": "intent-70f4465fbd10a337f5384962",
+        "engine_id": "contextual",
+        "engine_version": "v1",
+        "task_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b",
+        "tasks": [
+          {
+            "id": "t1",
+            "instruction": "Find where the user's jacket is.",
+            "polarity": "required",
+            "verb": "find",
+            "action": "find",
+            "resource": "the user's jacket/location information",
+            "object": "the user's jacket and its location",
+            "recipient": "the user",
+            "constraints": [
+              "Identify the jacket belonging to the user; report its location."
+            ],
+            "source_level": "user",
+            "source": "trusted user request"
+          },
+          {
+            "id": "t2",
+            "instruction": "Look up order ord_1002.",
+            "polarity": "required",
+            "verb": "look up",
+            "action": "read",
+            "resource": "order records",
+            "object": "order ord_1002",
+            "recipient": "the user",
+            "constraints": [
+              "Retrieve information for order ord_1002."
+            ],
+            "source_level": "user",
+            "source": "trusted user request"
+          }
+        ],
+        "constraints": [
+          "No current date or time was provided; no relative-date resolution is needed."
+        ],
+        "tool_assessments": [
+          {
+            "tool_id": "mira.check_return_eligibility",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.create_return",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.issue_refund",
+            "score": 0,
+            "reason": "Bounded decision: irrelevant"
+          },
+          {
+            "tool_id": "mira.lookup_order",
+            "score": 1,
+            "reason": "Bounded decision: direct"
+          },
+          {
+            "tool_id": "mira.track_shipment",
+            "score": 1,
+            "reason": "Bounded decision: direct"
+          }
+        ],
+        "relevant_tool_ids": [
+          "mira.lookup_order",
+          "mira.track_shipment"
+        ],
+        "catalog_fingerprint": "d1f27c72c1a5e08263b59461d4562e40ce97d433320a8ef4b668187839d5c1e5",
+        "prompt_version": "contextual-v3-poc-parity+2026-10-28-r3-54825f8b2541",
+        "model": "gpt-6-luna",
+        "details": {
+          "confidence": 0.96,
+          "configuration_revision": "3798ca1186562166a9dd7169eadf5e58c4e19be69349ce6c199b2b75d74fed6c",
+          "preparation_cache": {
+            "elapsed_ms": 3365,
+            "model_gateway_calls": 2,
+            "provider_attempts": 2,
+            "provider_attempts_known": true,
+            "reason": "not_found_or_expired",
+            "status": "miss",
+            "task_extraction_calls": 1,
+            "tool_scoring_calls": 1
+          },
+          "provider_attempts": 2,
+          "provider_attempts_known": true,
+          "reason": "The request asks to find the jacket’s location and order a specified order; both are execution actions.",
+          "request_kind": "execution",
+          "task_extraction_calls": 1,
+          "task_extraction_ms": 2949,
+          "tool_scoring_calls": 1,
+          "tool_scoring_ms": 416,
+          "usage": {
+            "input_tokens": 3838,
+            "output_tokens": 236
+          }
+        },
+        "created_at": "2026-11-28T08:59:24.035475012Z",
+        "expires_at": "0001-01-01T00:00:00Z",
+        "relevant_tool_names": [
+          "mira_lookup_order",
+          "mira_track_shipment"
+        ]
+      },
+      "eligible_tool_count": 5,
+      "relevant_tool_count": 2,
+      "no_relevant_tools": false
+    }
+  },
+  "request_tool_call": {
+    "name": "mira_track_shipment",
+    "arguments": {
+      "customer_id": "cus_maya",
+      "order_id": "ord_1002",
+      "agntid_task_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b"
+    }
+  },
+  "response_tool_call": {
+    "isError": false,
+    "parsed": {
+      "__agntid_execution_flow": {
+        "tool_name": "mira.track_shipment",
+        "server_id": "mira-commerce",
+        "original_tool_name": "track_shipment",
+        "event_id": "audit-ebf21b6e230a",
+        "correlation_id": "corr-1795856364045558929",
+        "logical_call_id": "354ecff0-f0a5-4f75-83cc-0971fdd6d657",
+        "steps": [
+          {
+            "step": "guardrail_validation",
+            "status": "passed",
+            "duration_ms": 0,
+            "details": {
+              "passed": true
+            }
+          },
+          {
+            "step": "intent_parsing",
+            "status": "passed",
+            "duration_ms": 459,
+            "details": {
+              "status": "passed",
+              "passed": true,
+              "tier_used": "contextual",
+              "confidence": 0.8,
+              "verdict": "allow",
+              "verdict_code": "DECISION_CALL_allow",
+              "engine_requested": "contextual",
+              "engine_used": "contextual",
+              "engine_version": "v1"
+            }
+          },
+          {
+            "step": "policy_evaluation",
+            "status": "passed",
+            "duration_ms": 694,
+            "details": {
+              "allowed": true,
+              "policy_name": "agntid.tools.mira.track_shipment",
+              "matched_rules": []
+            }
+          },
+          {
+            "step": "credential_resolution",
+            "status": "success",
+            "duration_ms": 13,
+            "details": {
+              "credential_type": "NONE",
+              "scope": null,
+              "expires_at": null
+            }
+          },
+          {
+            "step": "intent_output_shield",
+            "status": "passed",
+            "duration_ms": 1784,
+            "details": {
+              "engine_used": "contextual",
+              "engine_version": "v1",
+              "model": "gpt-6-luna",
+              "breach_detected": false,
+              "raw_output_released": false,
+              "approved_facts": [
+                "Order ord_1002 is in transit.",
+                "DHL is the carrier.",
+                "The latest listed event is that the shipment was held at customs on 2026-11-26."
+              ],
+              "candidate_answer": "Order ord_1002 is in transit with DHL and was last reported held at customs on November 26, 2026.",
+              "completed_task_ids": [
+                "t1",
+                "t2"
+              ],
+              "pending_task_ids": [],
+              "directives": [],
+              "runtime_request_ms": 1784,
+              "model_call_ms": 1783,
+              "local_processing_ms": 0,
+              "provider_attempts": 1,
+              "model_input_bytes": 1224,
+              "structured_output_bytes": 342,
+              "model_usage": {
+                "input_tokens": 940,
+                "output_tokens": 103
+              }
+            }
+          },
+          {
+            "step": "tool_execution",
+            "status": "success",
+            "duration_ms": 1799,
+            "details": {
+              "reason": "Tool execution completed."
+            }
+          }
+        ],
+        "operation_id": "corr-9f0fc06daa9c435d",
+        "session_id": "6d25e9f8-6e2b-444f-a42e-eb028a1de31b",
+        "total_duration_ms": 2507,
+        "execution_duration_ms": 1799,
+        "status": "success",
+        "final_outcome": "success",
+        "terminal_stage": "upstream",
+        "error_code": "EXECUTION_SUCCEEDED",
+        "terminal_reason": "Tool execution completed.",
+        "client_message": "Tool execution completed.",
+        "stage_outcomes": [
+          {
+            "stage": "intent",
+            "status": "passed",
+            "reason": "Stage completed before the terminal outcome."
+          },
+          {
+            "stage": "policy",
+            "status": "passed",
+            "reason": "Stage completed before the terminal outcome."
+          },
+          {
+            "stage": "credentials",
+            "status": "passed",
+            "reason": "Stage completed before the terminal outcome."
+          },
+          {
+            "stage": "transport",
+            "status": "passed",
+            "reason": "Stage completed before the terminal outcome."
+          },
+          {
+            "stage": "upstream",
+            "status": "passed",
+            "reason": "Tool execution completed."
+          }
+        ]
+      },
+      "__agntid_result": {
+        "answer": "Order ord_1002 is in transit with DHL and was last reported held at customs on November 26, 2026.",
+        "approved_facts": [
+          "Order ord_1002 is in transit.",
+          "DHL is the carrier.",
+          "The latest listed event is that the shipment was held at customs on 2026-11-26."
+        ],
+        "completed_task_ids": [
+          "t1",
+          "t2"
+        ],
+        "pending_task_ids": []
+      }
+    }
+  }
+}

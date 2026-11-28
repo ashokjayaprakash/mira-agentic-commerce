@@ -425,6 +425,22 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   denials happen with AgntID's own SDK too. Only visible difference: MCP caller name (`mcp` vs our
   `agntid-post-purchase`).
 
+### O29. Full request/response captured; TOOL_NOT_RELEVANT comes from AgntID's own shortlist (09:0x)
+
+- `docs/evidence/track_shipment-<code>.json`: exact `agntid_task_open` and `mira_track_shipment` requests and the full
+  responses (task-open intent snapshot, execution flow) for each outcome of "Where is my jacket? Order ord_1002":
+
+  | Outcome | Extracted tasks | Relevant tools | Call |
+  | --- | --- | --- | --- |
+  | `EXECUTION_SUCCEEDED` (`corr-1795856364045558929`) | find "the user's jacket and its location"; read ord_1002 | lookup, track | allow 0.80 |
+  | `TOOL_NOT_RELEVANT` (`corr-1795856372214327252`) | find "the user's jacket"; read ord_1002 | lookup only | deny: "The proposed tool is not part of the task's intent-relevant tool set." |
+  | `DECISION_CALL_LOW_CONFIDENCE` (`corr-1795856382994728632`) | find "the user's jacket"; execute ord_1002 | track only | deny 0.35 |
+
+- The relevant tool set is computed by AgntID at task open; the client does not send it. Its reading of the same
+  sentence varies per run. The capture script calls `track_shipment` regardless; the chat app respects the shortlist.
+- Untried guided input: `execution_context.execution_plan` (planned actions with `tool_name`). Effect on the shortlist
+  is not documented.
+
 ## Open items
 
 - [x] O24: `lookup_order` P100 rule replaced by the user (O25)
