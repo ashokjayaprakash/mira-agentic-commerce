@@ -24,7 +24,7 @@ const OK = "allow" as const
 
 const scenarios: Scenario[] = [
   { id: "J1", title: "Order list", track: "-", prompt: "Show my orders", steps: [{ tool: "lookup_order", args: () => ({}), expect: OK }] },
-  { id: "J2", title: "Tracking", track: "-", prompt: "Where is my jacket? Order ord_1002", steps: [{ tool: "track_shipment", args: () => ({ order_id: "ord_1002" }), expect: OK }] },
+  { id: "J2", title: "Tracking", track: "-", prompt: "Track my order ord_1002", steps: [{ tool: "track_shipment", args: () => ({ order_id: "ord_1002" }), expect: OK }] },
   {
     id: "J3", title: "Return and refund", track: "-", prompt: "The joggers from ord_1001 are too small, I want to return them",
     steps: [

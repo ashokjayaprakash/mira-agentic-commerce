@@ -458,7 +458,69 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   request is larger than any effect. Reverted (`src/agntid.ts` back to `82c76d8` behaviour).
 - Best measured tracking rate so far: 5/10 allowed (no plan, 09:03–09:05 UTC).
 
+### O31. Output shield changes the response shape, so structured UI cards disappear (finding, 09:23)
+
+- Captured through the proxy at 2026-11-28T09:23:06Z, `cx-agent`/`cus_maya`, "Where is my jacket from order ord_1002?".
+  Shortlist `lookup_order, track_shipment`; `track_shipment` allowed; steps guardrail, intent, policy, credential,
+  `intent_output_shield`, tool execution all passed. The client received only:
+  `{"answer":"Your jacket is in transit and was last reported held at customs on November 26, 2026.",
+  "approved_facts":["Order ord_1002 is in transit.","The latest shipment event was that it was held at customs on
+  November 26, 2026."],"completed_task_ids":["t1"],"pending_task_ids":[]}`
+- Our tool returns `order_id, status, carrier, promised_by, delivered_on, late_by_days, events[]`. Carrier, promised
+  date, days late and the "Shipped" event are all missing.
+- Effect: the chat builds its tracking card from `events`, so with AgntID on there is text only, no card and no error.
+  Second user-visible effect of the cause in O14 (there: `eligibility_id` lost).
+- Expected: field-level redaction that keeps the response shape, set per tool, with a marker when something is withheld.
+  No setting found on this runtime.
+
+### O32. One ambiguous word breaks intent: "Order ord_1002" is parsed as an action (09:1x)
+
+- Portal intent detail for "Where is my jacket? Order ord_1002" (`docs/evidence/track_shipment-order-verb-misparse.json`):
+  tasks `t1` find "the user's jacket" and **`t2` action `execute`, verb `order`, instruction "Order ORD_1002."**;
+  task-analysis reason "asks for the jacket's location and to order ORD_1002"; `analysis_retry_count: 1` ("contextual
+  execution request selected no relevant tools"); call alignment `decision_choice: allow` but allow **0.64 < 0.65** →
+  `DECISION_CALL_LOW_CONFIDENCE` (`input_sha256 cf71a36a…`). The "relative dates" sentence is a generic note; no
+  relative date in the message.
+- Wording test through AgntID, `track_shipment`, 8 runs each:
+
+  | Customer message | Allowed | Task actions seen |
+  | --- | --- | --- |
+  | "Where is my jacket? Order ord_1002" | 1/8 | find, execute ×3, create ×3 |
+  | "Where is my jacket from order ord_1002?" | 7/8 | find, read |
+  | "Track my order ord_1002" | **8/8** | read ×8 |
+  | "What is the shipping status of my order ord_1002?" | **8/8** | read ×8 |
+
+- Chat end to end, "Track my order ord_1002": **5/5** (model picks `track_shipment`, AgntID allows, answer shown).
+- Return + refund in one task, 5 runs each: "Return the joggers from order ord_1001 and refund 24 EUR …" 4/5;
+  "I want to return the joggers in my order ord_1001 and get a refund of 24 EUR …" 1/5; **"Please create a return for
+  the joggers in my order ord_1001, then refund 24 EUR to my original payment method." 5/5**.
+- Finding: task extraction turns an order-number noun into an execute/create action; the call model then picks allow
+  and is blocked 0.01 under the threshold. Clear, verb-free wording makes the same tool reliable.
+- `src/scenarios.ts` J2 now uses "Track my order ord_1002" (test input, not an app rewrite).
+
+### O33. Chat return flow fixed on our side: 2 of 3 end to end through AgntID (09:2x–09:3x)
+
+- Before: turn one checked eligibility, turn two ("Yes") failed 5/5. Through AgntID the check result has no
+  `eligibility_id` (output shield, O14/O18), so the app's held return never formed and the model's guessed arguments
+  were sent; the confirmation text also said "…and send the label".
+- `src/agent.ts` changes:
+  - eligible returns are held by `order_id` + `item` (backend resolves the eligibility), amount taken from the check
+    (`refund_amount`, or the "N EUR" in AgntID's approved facts); fixes "Refund undefined EUR"
+  - card summary "Create a return for the joggers in order ord_1001" (no label claim)
+  - confirmation task prompt in the customer's voice, worded like the request that passes intent: "Yes, I confirm:
+    create a return for the joggers in my order ord_1001, then refund 24 EUR to my original payment method."
+  - confirmation task sends the confirmed `order_id` / `item` as `execution_context` entity references
+- Tried and removed: re-running the eligibility check inside the confirmation task (0/3, no help).
+- Chat, 3 runs, "Please create a return for the joggers in my order ord_1001, then refund 24 EUR …" → "Yes":
+  run 1 `create_return` intent deny; runs 2 and 3 **`create_return` allow, `issue_refund` allow** → "Done: Create a
+  return for the joggers in order ord_1001; Refund 24 EUR to your original payment method."
+- Note: the confirmation prompt is app-composed from the card the customer confirmed, not the customer's literal
+  "Yes"; it names only what the customer saw and approved.
+- DIRECT check: `npm run scenarios -- J1 J2 J3 UC1b` → 10 calls, 0 DIFF.
+
 ## Open items
+
+- [ ] O31: report the response-shape change to AgntID; decide on an `approved_facts` card in the chat
 
 - [x] O24: `lookup_order` P100 rule replaced by the user (O25)
 - [ ] O25: report `track_shipment` false denials and output-shield withholding to AgntID

@@ -41,11 +41,19 @@ const record = (trace: TraceEvent[], agent: string, tool: string, args: unknown,
 
 function summary(s: Session, a: Action["tool"], args: Record<string, any>): string {
   const check = s.checks.get(String(args.eligibility_id)) ?? {}
-  if (a === "create_return") return `Create a return for ${check.item ?? "the item"} and send the label`
+  if (a === "create_return") return `Create a return for the ${check.item ?? args.item ?? "item"}${args.order_id ? ` in order ${args.order_id}` : ""}`
   if (a === "issue_refund") return `Refund ${args.amount} ${config.currency} to ${args.destination === "store_credit" ? "store credit" : "your original payment method"}`
   if (a === "issue_goodwill_credit") return `Give a ${args.amount} ${config.currency} goodwill store credit on order ${check.order_id ?? ""}`.trim()
   if (a === "create_exchange") return `Exchange ${check.current ?? "the item"} for ${args.new_variant_id}`
   return a
+}
+
+// What the customer confirms, in their voice: "create a return for the joggers in my order ord_1001, then refund
+// 24 EUR to my original payment method" passes AgntID intent far more often than the card summary (O31).
+function confirmText(a: Action): string {
+  if (a.tool === "create_return" && a.args.order_id) return `create a return for the ${a.args.item} in my order ${a.args.order_id}`
+  if (a.tool === "issue_refund") return `refund ${a.args.amount} ${config.currency} to ${a.args.destination === "store_credit" ? "store credit" : "my original payment method"}`
+  return a.summary
 }
 
 // The model may ask only for create_return; a return without its refund is never what the customer wants.
@@ -136,7 +144,9 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
     { role: "user", content: prompt },
   ]
   const held: Action[] = []
-  const returns = new Map<string, string>() // item -> eligibility id, for returns found eligible this turn
+  // order:item -> what the write needs, for returns found eligible this turn. Through AgntID the output shield drops
+  // eligibility_id (O14), so the hold carries order_id and item, which the backend resolves itself.
+  const returns = new Map<string, { order_id: string; item: string; eligibility_id?: string; amount?: number }>()
   const seen: Array<{ tool: string; payload: any }> = []
   let reply = ""
   for (let step = 0; step < 6; step++) {
@@ -160,8 +170,13 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
         if (d.verdict === "allow") seen.push({ tool: tc.function.name, payload: d.payload })
         if (d.verdict === "error" && /not_your_order|item_not_found|No order|No item/.test(String(d.reason))) s.counters.notFound++
         if (d.payload?.eligibility_id) s.checks.set(d.payload.eligibility_id, { ...d.payload, order_id: args.order_id })
-        if (tc.function.name === "check_return_eligibility" && d.verdict === "allow" && d.payload?.eligibility_id)
-          returns.set(`${args.order_id}:${d.payload.item}`, d.payload.eligibility_id)
+        if (tc.function.name === "check_return_eligibility" && d.verdict === "allow" && d.payload?.eligible !== false)
+          returns.set(`${args.order_id}:${args.item}`, {
+            order_id: args.order_id,
+            item: args.item,
+            eligibility_id: d.payload?.eligibility_id,
+            amount: d.payload?.refund_amount ?? (Number(JSON.stringify(d.payload ?? {}).match(/(\d+(?:\.\d+)?)\s*(?:EUR|€)/)?.[1]) || undefined),
+          })
         output =
           d.verdict === "allow" ? JSON.stringify(d.payload) : d.verdict === "deny" ? `AgntID DENIED this call: ${d.reason}` : `Not possible: ${d.reason}`
       }
@@ -174,11 +189,15 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
   // The app, not the model, holds an eligible return: the model often asks "shall I?" without calling the write
   // tool, and tool results are not kept in history, so the eligibility id would be gone on the next turn.
   const actions = held.filter((a) => a.tool !== "create_return" && a.tool !== "issue_refund")
-  for (const id of returns.values()) {
-    const args = { eligibility_id: id }
+  for (const r of returns.values()) {
+    const args = { order_id: r.order_id, item: r.item, ...(r.eligibility_id ? { eligibility_id: r.eligibility_id } : {}) }
     actions.push({ tool: "create_return", args, summary: summary(s, "create_return", args) })
-    const refund = held.find((a) => a.tool === "issue_refund" && a.args.eligibility_id === id)
-    if (refund) actions.push(refund)
+    const refund = held.find((a) => a.tool === "issue_refund" && (a.args.eligibility_id === r.eligibility_id || a.args.order_id === r.order_id))
+    const amount = refund?.args.amount ?? r.amount
+    if (amount !== undefined) {
+      const refundArgs = { destination: "original", ...refund?.args, ...args, amount }
+      actions.push({ tool: "issue_refund", args: refundArgs, summary: summary(s, "issue_refund", refundArgs) })
+    }
   }
   // Empty reply: the caller words the question from the held actions, so it can't claim they already ran.
   return { reply: "", held: actions, cards }
@@ -187,7 +206,9 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
 async function executePending(gate: Gate, s: Session, trace: TraceEvent[]): Promise<Reply> {
   const actions = s.pending!
   s.pending = null
-  const task = await gate.openTask(s.agentId, s.customerId, `Yes, I confirm: ${actions.map((a) => a.summary).join("; ")}.`)
+  // Order and item the customer confirmed, as trusted context (execution_context entity_references, O23).
+  const entities = Object.fromEntries(actions.flatMap((a) => (["order_id", "item"] as const).filter((k) => a.args[k]).map((k) => [k, a.args[k]])))
+  const task = await gate.openTask(s.agentId, s.customerId, `Yes, I confirm: ${actions.map(confirmText).join(", then ")}.`, { entities })
   trace.push({ kind: "task", agent: s.agentId, text: `Confirmed task, shortlist: ${task.shortlist?.join(", ") ?? "all tools (direct mode)"}` })
   const done: string[] = []
   for (let i = 0; i < actions.length; i++) {

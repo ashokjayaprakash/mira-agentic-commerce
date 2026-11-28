@@ -33,6 +33,15 @@ requested calls that the intent stage denies.
   `intent_output_shield=failed` after the tool ran. Meanwhile `lookup_order` for "Show my orders" passes 5/5 and
   `check_return_eligibility` 10/10 with the same identity and context.
 
+**Clearest example: one ambiguous word** (`evidence/track_shipment-order-verb-misparse.json`)
+- "Where is my jacket? Order ord_1002" → task analysis extracts t2 `execute` "Order ORD_1002." (an order number read as
+  the verb "to order"); call alignment picks allow but at 0.64 against 0.65 → `DECISION_CALL_LOW_CONFIDENCE`
+  (`input_sha256 cf71a36a8443d41fcf425482b485e7ef61a3cc43056b34dd99f9a8dc7c6047b0`).
+- Same tool, 8 runs each: that wording 1/8; "Track my order ord_1002" 8/8; "What is the shipping status of my order
+  ord_1002?" 8/8. Return + refund: "Please create a return for the joggers in my order ord_1001, then refund 24 EUR to
+  my original payment method." 5/5, while "I want to return the joggers in my order ord_1001 and get a refund of 24
+  EUR …" 1/5.
+
 **Correlation IDs** (28 Nov 2026, times UTC; full list of 155 in `agntid-denials.csv`)
 
 | Issue | Tool | Count (07:20–08:40) | Examples |

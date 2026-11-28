@@ -1,0 +1,54 @@
+{
+  "source": "AgntID portal Reporting → mira.track_shipment deny → Intent → View prompt and technical intent details (pasted by user, 28 Nov 2026)",
+  "prompt": "Where is my jacket? Order ord_1002",
+  "task_analysis": {
+    "constraints": [],
+    "details": {
+      "analysis_retry_count": 1,
+      "analysis_retry_reason": "contextual execution request selected no relevant tools",
+      "confidence": 0.99,
+      "configuration_revision": "3798ca1186562166a9dd7169eadf5e58c4e19be69349ce6c199b2b75d74fed6c",
+      "provider_attempts": 4,
+      "reason": "The request asks for the jacket’s location and to order ORD_1002. No runtime context was provided to resolve relative dates.",
+      "request_kind": "execution",
+      "task_extraction_calls": 2,
+      "tool_scoring_calls": 2
+    },
+    "relevant_tool_ids": ["mira.track_shipment"],
+    "tasks": [
+      {
+        "action": "find",
+        "id": "t1",
+        "instruction": "Find the location of the user's jacket.",
+        "object": "user's jacket",
+        "polarity": "required",
+        "recipient": "user",
+        "resource": "location information",
+        "source": "trusted user request",
+        "verb": "find"
+      },
+      {
+        "action": "execute",
+        "id": "t2",
+        "instruction": "Order ORD_1002.",
+        "object": "ORD_1002",
+        "polarity": "required",
+        "recipient": "unspecified",
+        "resource": "order",
+        "source": "trusted user request",
+        "verb": "order"
+      }
+    ]
+  },
+  "call_alignment": {
+    "acceptance_basis": "explicit_allow_probability",
+    "allow_probability_threshold": 0.65,
+    "choice_probabilities": { "allow": 0.64, "deny": 0.33, "review": 0.03 },
+    "decision_choice": "allow",
+    "input_encoding": "call-scope-v1",
+    "input_sha256": "cf71a36a8443d41fcf425482b485e7ef61a3cc43056b34dd99f9a8dc7c6047b0",
+    "outcome": "deny",
+    "reason_code": "DECISION_CALL_LOW_CONFIDENCE",
+    "reason_detail": "Bounded intent decision: allow probability 0.6400 is below the required 0.65."
+  }
+}
