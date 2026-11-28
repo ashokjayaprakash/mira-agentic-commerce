@@ -30,10 +30,18 @@ requested calls that the intent stage denies.
   `intent_output_shield=failed` after the tool ran. Meanwhile `lookup_order` for "Show my orders" passes 5/5 and
   `check_return_eligibility` 10/10 with the same identity and context.
 
-**Correlation IDs**
-- Inspector: `corr-1795850922534079590` (`audit-cf05884e13fa`)
-- Client: `corr-1795850583189222211` (`audit-7c66e50836f1`), `audit-2851cf2e92cb`, `audit-f73abd0fe14d`
-- Example of the same call allowed: `audit-76fd9d3bdd5e` (07:35 UTC, allow 0.67)
+**Correlation IDs** (28 Nov 2026, times UTC; full list of 155 in `agntid-denials.csv`)
+
+| Issue | Tool | Count (07:20–08:40) | Examples |
+| --- | --- | --- | --- |
+| Intent deny on a requested write | `mira.create_return` | 74 | `corr-1795850922534079590` (07:28:43, Inspector, `audit-cf05884e13fa`), `corr-1795850583189222211` (07:23:03, `audit-7c66e50836f1`), `corr-1795853578748004500` (08:12:59, 0.34) |
+| Intent deny on a requested write | `mira.issue_refund` | 61 | `corr-1795853563820190132` (08:12:44, 0.31), `corr-1795853572272237303` (08:12:52, confidence 0.91 yet deny), `corr-1795853579334680334` (08:12:59, 0.45) |
+| Intent deny on a read | `mira.track_shipment` | 13 | `corr-1795855193578046595` (08:39:53, 0.00), `corr-1795855202206336502` (08:40:02, 0.22), `corr-1795855222061586136` (08:40:22, 0.00) |
+| Output withheld after the tool ran ("Tool result withheld because AgntID could not safely inspect the tool output.") | `mira.track_shipment` | 5 | `corr-1795855158174086759` (08:39:18), `corr-1795855181313345923` (08:39:41), `corr-1795855228290962083` (08:40:28) |
+| Same call allowed (for comparison) | `mira.create_return` | — | `audit-76fd9d3bdd5e` (07:35 UTC, allow 0.67) |
+
+The 2 `mira.lookup_order` intent denies in the CSV (08:40:06, 08:40:08) are our intended negative test
+(`order_id: "xyz"`), not false denials.
 
 **Questions**
 1. How should a session-pinned `customer_id` argument be grounded for call alignment? It is the task's `user_id`,

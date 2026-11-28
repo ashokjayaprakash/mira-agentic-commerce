@@ -379,6 +379,19 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Our runner labels an output-shield failure `error/backend`; it is an AgntID decision, not our backend.
 - DIRECT scenarios for out-of-scope tools now fail as unknown tools (expected while trimmed).
 
+### O26. Correlation IDs collected for every false denial (08:4x)
+
+- Parsed the runtime log (05:42–08:40 UTC) into `docs/agntid-denials.csv`: 155 rows (date, time, tool, stage,
+  intent confidence, correlation id). `create_return` 74 intent denies, `issue_refund` 61, `track_shipment` 13 intent
+  denies + 5 output withheld ("Tool result withheld because AgntID could not safely inspect the tool output."),
+  `lookup_order` 2 (intended negative test).
+- Notable: `issue_refund` denied at confidence 0.91 (`corr-1795853572272237303`); confidence is diagnostic, the
+  allow probability decides.
+- `docs/agntid-false-denial-report.md` now has a correlation table per issue.
+- Issues without a correlation id (not call decisions): classifier labels (O7, O12), annotations ignored (O8),
+  catalog changes resetting review (O15), stale runtime-side server after rename (O5), docs behind SSO (O1).
+  Inspector context errors have ids in O3.
+
 ## Open items
 
 - [x] O24: `lookup_order` P100 rule replaced by the user (O25)
