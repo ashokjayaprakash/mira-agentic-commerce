@@ -576,6 +576,22 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Intent denied `create_return` in 4 of 9 over-limit or store-credit runs but 0 of 3 for joggers 24: the larger or
   unusual refund in the same request may lower intent's score for the return too (not proven).
 
+### O38. Where returns are blocked in the demo, and why the coat return said "couldn't open a ticket" (10:0x)
+
+- User test with AgntID **off** (DIRECT): coat `ord_1005` "damaged" → "I couldn't open a ticket just now"; sneakers
+  `ord_1004` → "outside the 30-day return window".
+- Coat: eligible (95 EUR, delivered 20 Nov), but 95 > `cx-agent` refund limit 25 (`src/config.ts` `AGENT_LIMITS`), so
+  the app hands off to care by design; `handoff_to_care` was removed from the MCP server (O25), so the handoff fails
+  and the customer gets the misleading message. Same gap as O27.
+- Return blocks in the demo (backend and app, not AgntID): 30-day window (`returnWindowDays`, store dates relative to
+  today; `ord_1004` 45 days), must be delivered (`ord_1002`), not already returned/exchanged, refund only after a
+  return / once / ≤ item price, payouts ≤ 200 EUR per customer per 24 h and ≤ order total, refund > 25 → handoff
+  (app). AgntID adds per-call intent and the `amount` ≤ 25 policy (O37), reachable through the proxy or Inspector.
+- Replay with AgntID on: turn one showed "Refund undefined EUR" for the coat: the app reads the amount from AgntID's
+  approved facts with an "N EUR" pattern; other phrasings ("€95", "95 euros") are missed. Exact fact text not
+  confirmed (the probe's check was intent-denied twice).
+- Proposed, not done: honest fallback when the handoff tool is unavailable; broader amount pattern.
+
 ## Open items
 
 - [ ] O37: check the `destination` rule on `mira.issue_refund` (store-credit refund was allowed)
