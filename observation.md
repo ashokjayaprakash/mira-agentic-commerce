@@ -518,6 +518,26 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   "Yes"; it names only what the customer saw and approved.
 - DIRECT check: `npm run scenarios -- J1 J2 J3 UC1b` → 10 calls, 0 DIFF.
 
+### O34. The refund amount should come from the system, not the customer (design note, 09:4x)
+
+- In the passing wording the customer states the amount ("… then refund 24 EUR to my original payment method"). In a
+  real store the customer should not need to know or say it: the backend decides it (the eligibility check computes
+  24 EUR, and `issue_refund` is capped at the eligible amount).
+- Why the demo still says it: AgntID call alignment compares the call's arguments with the trusted request; an
+  `amount: 24` the customer never mentioned lowers the allow probability, like the session-pinned `customer_id` (O21).
+  The app puts the amount into the confirmation text from the check, so the customer only has to say "Yes".
+- Better design, not built: `issue_refund` without an `amount` argument (backend refunds the eligible amount), so the
+  call carries nothing the customer did not say. Changes the tool schema, which resets review again (O15).
+- Demo as is (user decision): first message names the item and order; amount appears in the confirmation card.
+
+### O35. How the evidence was captured (reference)
+
+- Method, sources, file list and re-run commands: `docs/evidence/README.md`.
+- Scripts moved from the session scratchpad into `docs/evidence/scripts/`: `export-denials.py`,
+  `capture-responses.mts`, `wording-test.mts`, `smoke-return-refund.mts`, `sdk-track.py`. Each was run once from the
+  repo root after the move (smoke 1 run: two-message and one-message flows both allowed end to end).
+- `docs/agntid-denials.csv` refreshed from the runtime log (05:42–09:4x UTC): 220 rows.
+
 ## Open items
 
 - [ ] O31: report the response-shape change to AgntID; decide on an `approved_facts` card in the chat

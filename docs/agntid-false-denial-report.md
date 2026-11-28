@@ -42,7 +42,7 @@ requested calls that the intent stage denies.
   my original payment method." 5/5, while "I want to return the joggers in my order ord_1001 and get a refund of 24
   EUR …" 1/5.
 
-**Correlation IDs** (28 Nov 2026, times UTC; full list of 155 in `agntid-denials.csv`)
+**Correlation IDs** (28 Nov 2026, times UTC; full list (220 rows, 05:42–09:4x UTC) in `agntid-denials.csv`; capture method in `evidence/README.md`)
 
 | Issue | Tool | Count (07:20–08:40) | Examples |
 | --- | --- | --- | --- |
