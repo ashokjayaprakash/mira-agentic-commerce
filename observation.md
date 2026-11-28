@@ -441,6 +441,23 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Untried guided input: `execution_context.execution_plan` (planned actions with `tool_name`). Effect on the shortlist
   is not documented.
 
+### O30. Declaring an execution plan does not help; run-to-run variance dominates (09:01–09:05)
+
+- Tried `execution_context.execution_plan` with one planned action (`tool_name: mira_track_shipment`, SDK
+  `PlannedAction` fields) for "Where is my jacket? Order ord_1002":
+
+  | Batch | Tracking in relevant set | Allowed |
+  | --- | --- | --- |
+  | 5 without plan (but `execution_plan` capability declared) | 0/5 | 0/5 |
+  | 5 with plan | 3/5 | 2/5 |
+  | 10 without plan (capability only with a plan) | 7/10 | 5/10 |
+  | 10 with plan | 2/10 | 2/10 |
+
+- Declaring the `execution_plan` capability without a plan seemed to suppress the shortlist (0/5); not proven.
+- The two batches point in opposite directions, so the plan has no measurable benefit; AgntID's variance for the same
+  request is larger than any effect. Reverted (`src/agntid.ts` back to `82c76d8` behaviour).
+- Best measured tracking rate so far: 5/10 allowed (no plan, 09:03–09:05 UTC).
+
 ## Open items
 
 - [x] O24: `lookup_order` P100 rule replaced by the user (O25)
