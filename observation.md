@@ -538,7 +538,27 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   repo root after the move (smoke 1 run: two-message and one-message flows both allowed end to end).
 - `docs/agntid-denials.csv` refreshed from the runtime log (05:42–09:4x UTC): 220 rows.
 
+### O36. Product gap: business rules are per call and per tool input, not per agent or per history (09:5x)
+
+- What AgntID can decide on: tool visibility (profile, labels, manual disable, per runtime), call arguments (ranges,
+  allowed values, formats; Rego over `input.tool.inputs.*`), request match (intent), credential guardrails (only for
+  credentialed tools), user role (OAuth role grants, client-to-runtime), a delegated child's `tool_allowlist`.
+  "Review required" exists in the runtime and Inspector; no way to configure it found in the policy editor or docs.
+- What it cannot use, as far as found: **agent ID** (policy editor exposes only tool inputs; Agents page: state
+  "does not allow or block tool calls"), **history** (totals per order, customer or day; counts; call order: UC1b
+  split refunds pass every call), **facts outside the call** (order owner, delivery date, price, return window).
+- Effect: per-agent limits (`cx-agent` 25 vs `care-agent` 150, `src/config.ts` `AGENT_LIMITS`) and all stateful rules
+  must live in the app and backend; on one runtime every agent gets the same tools and limits.
+- Not yet proven: whether Rego can read an agent field. Test: Rego `allow if input.agent_id == "cx-agent"` (also
+  `input.task.agent_id`, `input.context.agent_id`) on `mira.check_return_eligibility`, called as `cx-agent` and
+  `mcp-inspector`, then restore the policy.
+- Demo data for policy cases (`cus_maya`): `ord_1001` joggers 24 / shirt 19 (returnable), `ord_1003` mugs 28 (over
+  25), `ord_1005` coat 95 (over 25), `ord_1004` sneakers 60 (outside 30 days), `ord_1002` jacket 120 (in transit).
+  The chat checks `AGENT_LIMITS` before calling AgntID, so over-limit refunds never reach the AgntID policy there.
+
 ## Open items
+
+- [ ] O36: Rego agent-field test to confirm or refute the per-agent gap
 
 - [ ] O31: report the response-shape change to AgntID; decide on an `approved_facts` card in the chat
 
