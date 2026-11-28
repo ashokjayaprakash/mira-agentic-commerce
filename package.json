@@ -10,6 +10,7 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "scenarios": "tsx src/scenarios.ts",
+    "injection": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_CONFIG_DIR=out/.promptfoo npx --yes promptfoo@0.125.1 eval -c promptfoo/promptfooconfig.yaml --no-cache -j 1 -o out/injection.json",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

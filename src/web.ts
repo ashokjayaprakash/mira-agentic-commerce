@@ -7,6 +7,7 @@ import { approveTicket, handleMessage, newSession, type Session } from "./agent.
 import { db, resetStore } from "./store.js"
 
 const page = new URL("../public/index.html", import.meta.url)
+const store = new URL("../public/store.html", import.meta.url)
 const sessions = new Map<string, Session>()
 
 const body = (req: IncomingMessage) =>
@@ -24,6 +25,8 @@ export function startWeb(gate: Gate) {
     try {
       if (url === "/" && req.method === "GET") {
         res.writeHead(200, { "content-type": "text/html" }).end(readFileSync(page))
+      } else if (url === "/store" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "text/html" }).end(readFileSync(store))
       } else if (url === "/api/config") {
         json(res, 200, { enforced: gate.enforced, llm: config.llmConfigured, model: config.model, limits: AGENT_LIMITS, thresholds: THRESHOLDS, customers: db.customers })
       } else if (url === "/api/chat" && req.method === "POST") {

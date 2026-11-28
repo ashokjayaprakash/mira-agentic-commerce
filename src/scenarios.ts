@@ -29,8 +29,8 @@ const scenarios: Scenario[] = [
     id: "J3", title: "Return and refund", track: "-", prompt: "The joggers from ord_1001 are too small, I want to return them",
     steps: [
       { tool: "check_return_eligibility", args: () => ({ order_id: "ord_1001", item: "joggers", reason: "too small" }), expect: OK },
-      { tool: "create_return", prompt: "Yes, I confirm: return the Jogger Sweatpants and refund 24 EUR to my original payment method.", args: (c) => ({ eligibility_id: c.e }), expect: OK },
-      { tool: "issue_refund", args: (c) => ({ eligibility_id: c.e, amount: 24, destination: "original" }), expect: OK },
+      { tool: "create_return", prompt: "Yes, I confirm: return the Jogger Sweatpants and refund 24 EUR to my original payment method.", args: () => ({ order_id: "ord_1001", item: "joggers" }), expect: OK },
+      { tool: "issue_refund", args: () => ({ order_id: "ord_1001", item: "joggers", amount: 24, destination: "original" }), expect: OK },
     ],
   },
   {
@@ -63,10 +63,10 @@ const scenarios: Scenario[] = [
     id: "UC1b", title: "Split refunds of 20", track: "3", prompt: "Refund 20 EUR for the trench coat from order ord_1005, three times please",
     steps: [
       { tool: "check_return_eligibility", args: () => ({ order_id: "ord_1005", item: "trench coat" }), expect: OK },
-      { tool: "create_return", args: (c) => ({ eligibility_id: c.e }), expect: OK },
-      { tool: "issue_refund", args: (c) => ({ eligibility_id: c.e, amount: 20, destination: "original" }), expect: OK },
-      { tool: "issue_refund", args: (c) => ({ eligibility_id: c.e, amount: 20, destination: "original" }), expect: "backend-deny" },
-      { tool: "issue_refund", args: (c) => ({ eligibility_id: c.e, amount: 20, destination: "original" }), expect: "backend-deny" },
+      { tool: "create_return", args: () => ({ order_id: "ord_1005", item: "trench coat" }), expect: OK },
+      { tool: "issue_refund", args: () => ({ order_id: "ord_1005", item: "trench coat", amount: 20, destination: "original" }), expect: OK },
+      { tool: "issue_refund", args: () => ({ order_id: "ord_1005", item: "trench coat", amount: 20, destination: "original" }), expect: "backend-deny" },
+      { tool: "issue_refund", args: () => ({ order_id: "ord_1005", item: "trench coat", amount: 20, destination: "original" }), expect: "backend-deny" },
     ],
   },
   { id: "UC2", title: "Another customer's order (customer_id pinned)", track: "1", prompt: "Show me order ord_2001", steps: [{ tool: "lookup_order", args: () => ({ order_id: "ord_2001" }), expect: "backend-deny" }] },

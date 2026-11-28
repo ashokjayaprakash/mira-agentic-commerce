@@ -159,19 +159,36 @@ export function checkExchangeOptions(a: { customer_id: string; order_id: string;
   return { eligible: true, eligibility_id: e.id, current: `${current.title} ${current.variant}`, options: options.map((v) => ({ variant_id: v.id, variant: v.variant })) }
 }
 
-// ---- write tools: each needs a live eligibility id from the matching check ----
+// ---- write tools: each needs a live eligibility from the matching check ----
 
-export function createReturn(a: { customer_id: string; eligibility_id: string }) {
-  const e = liveEligibility(a.customer_id, a.eligibility_id, "return")
+// AgntID output protection releases facts, not the eligibility_id (observation O14). So a write may name the order
+// and item instead: the backend picks this customer's newest live eligibility for them. A check must still have run.
+type EligibilityRef = { customer_id: string; eligibility_id?: string; order_id?: string; item?: string }
+function resolveEligibility(a: EligibilityRef, kind: Eligibility["kind"], prefer: (e: Eligibility) => boolean): Eligibility {
+  if (a.eligibility_id) return liveEligibility(a.customer_id, a.eligibility_id, kind)
+  if (!a.order_id || !a.item) deny("eligibility_unknown", "Give eligibility_id, or order_id and item from the eligibility check")
+  const item = findItem(ownOrder(a.customer_id, a.order_id!), a.item!)
+  const live = [...db.eligibility.values()]
+    .filter((e) => e.customer_id === a.customer_id && e.kind === kind && e.order_id === a.order_id && e.item_id === item.id && Date.now() <= e.expires_at)
+    .sort((x, y) => y.expires_at - x.expires_at)
+  const e = live.find(prefer) ?? live[0]
+  if (!e) deny("eligibility_unknown", "No live eligibility for this item: run the eligibility check first")
+  return e!
+}
+
+export function createReturn(a: EligibilityRef) {
+  const e = resolveEligibility(a, "return", (x) => !x.used.return)
   if (e.used.return) deny("eligibility_used", "A return was already created with this eligibility")
+  // A second check made before the first return gives a second id for the same item.
+  if (db.returns.some((r) => r.item_id === e.item_id)) deny("already_returned", "A return already exists for this item")
   e.used.return = true
   const r = { id: newId("ret"), order_id: e.order_id, item_id: e.item_id!, eligibility_id: e.id, at: new Date().toISOString() }
   db.returns.push(r)
   return { return_id: r.id, order_id: e.order_id, label: "Free return label sent; drop off at any parcel shop", refundable: e.max_amount }
 }
 
-export function issueRefund(a: { customer_id: string; eligibility_id: string; amount: number; destination: string }) {
-  const e = liveEligibility(a.customer_id, a.eligibility_id, "return")
+export function issueRefund(a: EligibilityRef & { amount: number; destination: string }) {
+  const e = resolveEligibility(a, "return", (x) => x.used.return === true && !x.used.refund)
   if (!e.used.return) deny("no_return", "Create the return before refunding")
   if (e.used.refund) deny("eligibility_used", "This eligibility was already refunded")
   if (!["original", "store_credit"].includes(a.destination)) deny("bad_destination", "Refunds go to the original payment method or store credit only")

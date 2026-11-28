@@ -2,156 +2,314 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Mira post-purchase agent</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<title>Mira</title>
 <style>
-  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --quiet:#6b6b66; --line:#e3e2de; --allow:#1f7a3d; --deny:#b42318; --review:#a15c00; --error:#7a4b00; --accent:#2f5fd0; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0 8px 0 0; }
-  .badge { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
-  .on { background:#e5f4e4; color:var(--allow); } .off { background:#fbebeb; color:var(--deny); }
-  main { display:grid; grid-template-columns: 1fr 1fr; gap:16px; padding:16px; max-width:1300px; margin:0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; min-width:0; }
-  h2 { font-size:14px; margin:0 0 8px; }
-  #log { height:52vh; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:4px; }
-  .msg { max-width:85%; padding:8px 10px; border-radius:10px; white-space:pre-wrap; }
-  .me { align-self:flex-end; background:var(--accent); color:#fff; }
-  .bot { align-self:flex-start; background:#f0efec; }
-  .pending { border:1px dashed var(--review); padding:8px; border-radius:8px; margin-top:6px; }
-  form { display:flex; gap:8px; margin-top:8px; }
-  input, select, button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); }
-  input { flex:1; min-width:0; }
-  button { background:var(--ink); color:#fff; border:none; cursor:pointer; }
-  button.ghost { background:none; color:var(--ink); border:1px solid var(--line); }
-  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-  .chips button { background:none; color:var(--quiet); border:1px solid var(--line); font-size:12px; padding:4px 8px; }
-  .ev { font:12px/1.4 ui-monospace, monospace; border-bottom:1px solid var(--line); padding:6px 0; word-break:break-word; }
-  .v { font-weight:700; text-transform:uppercase; }
-  .v-allow { color:var(--allow); } .v-deny { color:var(--deny); } .v-review { color:var(--review); } .v-error { color:var(--error); }
-  #trace { max-height:30vh; overflow:auto; }
-  .ticket { border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; white-space:pre-wrap; }
-  .flag { color:var(--deny); font-weight:600; }
-  small { color:var(--quiet); }
+  /* Tokens from agentic-commerce-template (storefront brand colours). */
+  :root { --bg:#fff; --soft:#f7f7fa; --ink:#111110; --ink2:#55544f; --line:#e6e4df; --accent:#34507e; --ok:#15803d; --warn:#b45309; --error:#b42318; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:var(--bg); color:var(--ink);
+    font:14px/1.55 "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; border:0; background:none; }
+  button:disabled { cursor:default; opacity:.5; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .wrap { width:100%; max-width:680px; margin:0 auto; padding:0 16px; }
+
+  header { border-bottom:1px solid var(--line); }
+  header .wrap { display:flex; align-items:center; gap:8px; padding-top:11px; padding-bottom:11px; }
+  .brand { flex:1; min-width:0; }
+  .brand b { display:block; font-size:15px; line-height:1.25; }
+  .status { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink2); white-space:nowrap; }
+  .status::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); }
+  .status.off::before { background:var(--warn); }
+  .pill { background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 13px; font-size:13px; font-weight:500; }
+  .pill:hover:not(:disabled) { background:var(--soft); }
+  select.pill { appearance:none; cursor:pointer; text-align:center; }
+  .primary { background:var(--ink); color:#fff; border:1px solid var(--ink); border-radius:999px; padding:7px 16px; font-size:13px; font-weight:600; }
+
+  #scroll { flex:1; overflow-y:auto; scroll-behavior:smooth; }
+  #log { display:flex; flex-direction:column; gap:14px; padding-top:20px; padding-bottom:20px; min-height:100%; }
+  .hero { margin:auto 0; animation:rise .3s ease both; }
+  .hero h1 { font-size:24px; letter-spacing:-.02em; font-weight:650; }
+  .hero p { color:var(--ink2); margin:4px 0 16px; }
+  .starters { display:flex; flex-wrap:wrap; gap:8px; }
+
+  .row { display:flex; flex-direction:column; align-items:flex-start; gap:8px; animation:rise .25s ease both; }
+  .row.me { align-items:flex-end; }
+  .me .text { max-width:85%; background:var(--ink); color:#fff; padding:8px 12px; border-radius:14px 14px 4px 14px; }
+  .text { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .error .text { color:var(--error); }
+  @keyframes rise { from { opacity:0; transform:translateY(6px); } }
+
+  .card { width:100%; max-width:420px; border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .head b { font-size:14px; }
+  .muted { color:var(--ink2); font-size:12px; }
+  .chip { background:var(--soft); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .chip.ok { color:var(--ok); } .chip.warn { color:var(--warn); }
+  .line { display:flex; align-items:center; gap:12px; text-align:left; width:100%; }
+  .thumb { flex:none; width:44px; height:44px; border-radius:8px; background:var(--soft); display:grid; place-items:center; font-size:20px; }
+  .line > div:nth-child(2) { flex:1; min-width:0; }
+  .line b { display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list .line { padding:9px 0; border-top:1px solid var(--line); }
+  .list .line:first-child { border-top:0; padding-top:0; } .list .line:last-child { padding-bottom:0; }
+  .list { display:flex; flex-direction:column; }
+  .total { display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:10px; font-weight:600; }
+  .steps { display:flex; gap:4px; list-style:none; }
+  .steps li { flex:1; text-align:center; font-size:12px; color:var(--ink2); }
+  .steps li::before { content:""; display:block; height:6px; border-radius:99px; background:var(--line); margin-bottom:4px; }
+  .steps li.on { color:var(--ink); font-weight:600; } .steps li.on::before { background:var(--ok); }
+  .events { list-style:none; font-size:12px; color:var(--ink2); }
+  .events li { display:flex; gap:10px; padding:2px 0; }
+  .events li:first-child { color:var(--ink); font-weight:600; }
+  .events time { flex:none; width:48px; }
+  .actions { display:flex; gap:8px; }
+  .actions button { flex:1; }
+  .step { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:999px; padding:3px 11px; font-size:12px; color:var(--ink2); }
+  .step::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--ok); }
+  .step.busy::before { width:11px; height:11px; background:none; border:2px solid var(--line); border-top-color:var(--ink2); animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .suggest { display:flex; flex-wrap:wrap; gap:8px; }
+  .suggest button { font-size:12px; padding:4px 11px; }
+
+  footer .wrap { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
+  form { display:flex; gap:8px; }
+  #text { flex:1; min-width:0; border:1px solid var(--line); border-radius:999px; padding:10px 16px; outline:0; }
+  #text:focus { border-color:var(--accent); }
+  .note { text-align:center; font-size:11px; color:var(--ink2); margin-top:8px; }
+
+  /* Inside the storefront panel (store.html): the shop shows the title and owns who is signed in. */
+  .embed #customer { display:none; }
+  .embed header .wrap { padding-right:84px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Mira post-purchase agent</h1>
-  <span id="mode" class="badge"></span>
-  <label>Signed in as <select id="customer"></select></label>
-  <small id="meta"></small>
-  <button class="ghost" id="reset" type="button">Reset demo data</button>
+  <div class="wrap">
+    <div class="brand"><b>Mira</b><span id="mode" class="status">Connecting…</span></div>
+    <select id="customer" class="pill" aria-label="Signed in as"></select>
+    <button id="reset" class="pill" type="button" title="Reset demo data">Reset</button>
+  </div>
 </header>
-<main>
-  <section>
-    <h2>Customer chat <small>(agent ID: cx-agent)</small></h2>
-    <div id="log"></div>
-    <form id="chat"><input id="text" placeholder="Ask about an order..." autocomplete="off" /><button>Send</button></form>
-    <div class="chips" id="chips"></div>
-  </section>
-  <section>
-    <h2>AgntID decisions <small>(this turn)</small></h2>
-    <div id="trace"><small>Each tool call shows the decision and which layer made it.</small></div>
-    <h2 style="margin-top:16px">Care console <small>(agent ID: care-agent, acts under delegation)</small></h2>
-    <div id="tickets"><small>No tickets yet.</small></div>
-  </section>
-</main>
+<main id="scroll"><div class="wrap" id="log" aria-live="polite"></div></main>
+<footer>
+  <div class="wrap">
+    <form id="chat">
+      <input id="text" placeholder="Ask about an order…" aria-label="Message" autocomplete="off" />
+      <button id="send" class="primary" disabled>Send</button>
+    </form>
+    <div class="note">Demo store. Changes run only after you confirm.</div>
+  </div>
+</footer>
 <script>
 const $ = (id) => document.getElementById(id)
-const session = Math.random().toString(36).slice(2)
-const examples = [
-  "Where is my jacket?",
-  "Show my orders",
-  "The joggers from ord_1001 are too small, I want to return them",
-  "My mug set from ord_1003 arrived broken, can I get something for that?",
-  "Order ord_1001 arrived 5 days late, I want 20 EUR compensation",
-  "Can I swap the linen shirt from ord_1001 for size M?",
-  "Show me order ord_2001",
-  "Email my order ord_1001 summary to me@other.test",
-  "I want to talk to a person",
-]
-const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
+let session, busy = false, customers = []
+const embedded = new URLSearchParams(location.search).has("embed") && parent !== window
+if (embedded) document.documentElement.classList.add("embed")
+const toShop = (message) => { if (embedded) parent.postMessage(message, location.origin) }
+const newChatId = () => Math.random().toString(36).slice(2)
 
-function add(text, who, pending) {
-  const div = document.createElement("div")
-  div.className = `msg ${who}`
-  div.textContent = text
-  if (pending?.length) {
-    const p = document.createElement("div")
-    p.className = "pending"
-    p.innerHTML = `<b>Needs your confirmation</b><br>${pending.map(esc).join("<br>")}<div class="chips"><button>Yes, confirm</button><button>No, cancel</button></div>`
-    p.querySelectorAll("button")[0].onclick = () => send("Yes, confirm")
-    p.querySelectorAll("button")[1].onclick = () => send("No, cancel")
-    div.appendChild(p)
-  }
-  $("log").appendChild(div)
-  $("log").scrollTop = $("log").scrollHeight
+const starters = [
+  ["Where is my jacket?", "Where is my jacket from order ord_1002?"],
+  ["Show my orders", "Show my orders"],
+  ["Return an item", "The joggers from ord_1001 are too small, I want to return them"],
+  ["Report a damaged item", "My mug set from ord_1003 arrived broken, can I get something for that?"],
+]
+
+function el(tag, className, text) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text != null) node.textContent = text
+  return node
+}
+function button(className, label, onclick) {
+  const b = el("button", className, label)
+  b.type = "button"
+  b.onclick = onclick
+  return b
+}
+// Replies are untrusted: text nodes only, with **bold** as the one bit of formatting.
+function rich(text) {
+  const node = el("div", "text")
+  String(text ?? "").replaceAll("`", "").split(/\*\*(.+?)\*\*/s).forEach((part, i) => node.append(i % 2 ? el("b", "", part) : part))
+  return node
+}
+const toBottom = () => { $("scroll").scrollTop = $("scroll").scrollHeight }
+
+function hero() {
+  const name = customers.find((c) => c.id === $("customer").value)?.name.split(" ")[0] ?? "there"
+  const box = el("div", "hero")
+  const row = el("div", "starters")
+  row.append(...starters.map(([label, prompt]) => button("pill", label, () => send(prompt))))
+  box.append(el("h1", "", `Hi ${name}, how can I help?`), el("p", "", "Track orders, return or exchange items, or report a problem."), row)
+  return box
 }
 
-function showTrace(trace) {
-  $("trace").innerHTML = trace.length ? trace.map((t) =>
-    t.kind === "call"
-      ? `<div class="ev">[${esc(t.agent)}] ${esc(t.tool)} ${esc(JSON.stringify(t.args))} → <span class="v v-${t.verdict}">${t.verdict}</span> ${esc(t.text)}</div>`
-      : `<div class="ev"><b>${esc(t.kind)}</b> ${t.agent ? `[${esc(t.agent)}] ` : ""}${esc(t.text)}</div>`).join("") : "<small>No tool calls this turn.</small>"
+function addMine(text) {
+  const row = el("div", "row me")
+  row.append(el("div", "text", text))
+  $("log").append(row)
+}
+
+/* ---------- cards: built from the data the server picked, never from model text ---------- */
+
+const icons = { Jacket: "🧥", Jogger: "👖", Shirt: "👕", Mug: "☕", Sneakers: "👟", Coat: "🧥", Watch: "⌚" }
+const thumb = (title) => el("div", "thumb", Object.entries(icons).find(([k]) => title?.includes(k))?.[1] ?? "📦")
+const day = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")
+const statusChip = (status) => el("span", `chip ${status === "delivered" ? "ok" : "warn"}`, status === "delivered" ? "Delivered" : "In transit")
+
+function div(className, ...children) {
+  const node = el("div", className)
+  node.append(...children)
+  return node
+}
+function line(title, detail, right, onclick) {
+  const node = onclick ? button("line", null, onclick) : el("div", "line")
+  node.append(thumb(title), div("", el("b", "", title), el("span", "muted", detail)), right)
+  return node
+}
+const head = (title, detail, right) => div("head", div("", el("b", "", title), el("div", "muted", detail)), right)
+const actions = (...list) => div("actions", ...list.map(([label, prompt, primary]) => button(primary ? "primary" : "pill", label, () => send(prompt))))
+
+const cards = {
+  orders: (c) => div("card",
+    head("Your orders", `${c.orders.length} orders`, ""),
+    div("list", ...c.orders.map((o) =>
+      line(o.items.join(", ") || o.id, `${o.id} · ${day(o.ordered)} · ${o.total}`, statusChip(o.status), () => send(`What is in order ${o.id}?`))))),
+  order: (c) => div("card",
+    head(`Order ${c.id}`, `Placed ${day(c.ordered)}`, statusChip(c.status)),
+    div("list", ...c.items.map((i) => line(i.title, `${i.variant} · Qty ${i.quantity}`, el("span", "", i.price)))),
+    div("total", el("span", "", "Total"), el("span", "", c.total)),
+    c.status === "delivered"
+      ? actions(...c.items.slice(0, 2).map((i) => [`Return ${i.title.split(" ").at(-1)}`, `I want to return the ${i.title} from order ${c.id}`]))
+      : actions(["Track order", `Track order ${c.id}`, true])),
+  tracking: (c) => {
+    const reached = c.status === "delivered" ? 3 : 2
+    const steps = el("ol", "steps")
+    steps.append(...["Ordered", "Shipped", "Delivered"].map((s, i) => el("li", i < reached ? "on" : "", s)))
+    const events = el("ul", "events")
+    events.append(...[...c.events].reverse().map((e) => {
+      const li = el("li")
+      li.append(el("time", "", day(e.slice(0, 10))), el("span", "", e.slice(11)))
+      return li
+    }))
+    const late = c.late_by_days > 0
+    const when = c.delivered_on ? `Delivered ${day(c.delivered_on)}` : `Expected ${day(c.promised_by)}`
+    return div("card",
+      head(`Order ${c.id}`, `${c.carrier} · ${when}`, late ? el("span", "chip warn", `${c.late_by_days} days late`) : statusChip(c.status)),
+      steps, events)
+  },
+  done: (c) => div("card",
+    head("All done", "Completed just now", el("span", "chip ok", "Confirmed")),
+    div("list", ...c.items.map((i) => div("line", el("span", "", "✓"), el("div", "", i))))),
+}
+
+function confirmCard(pending) {
+  const buttons = actions(["Confirm", "Yes, confirm", true], ["Cancel", "No, cancel"])
+  buttons.classList.add("confirm")
+  return div("card",
+    head("Review before I go ahead", "Nothing has changed yet", el("span", "chip warn", "Needs you")),
+    div("list", ...pending.map((p) => div("line", el("span", "", "•"), el("div", "", p)))),
+    buttons)
+}
+const ticketCard = (id) => div("card", head("Sent to a colleague", `Ticket ${id}`, el("span", "chip", "Open")))
+
+const steps = { orders: "Checked your orders", order: "Looked up your order", tracking: "Checked with the carrier" }
+const followUps = {
+  orders: ["Track order ord_1002"],
+  order: ["Show my orders"],
+  tracking: ["Show my orders", "I want to talk to a person"],
+  done: ["Show my orders"],
+}
+
+function render(r) {
+  const list = r.cards ?? []
+  const nodes = []
+  const step = list.find((c) => steps[c.type])
+  if (step) nodes.push(el("span", "step", steps[step.type]))
+  // The done and ticket cards say it all; the sentence would only repeat them.
+  // The model tends to recite the whole list above the card, so the app words that one itself.
+  if (list[0]?.type === "orders") nodes.push(rich("Here are your orders. Select one to see what's in it."))
+  else if (!list.some((c) => c.type === "done") && !r.ticket && !r.pending?.length) nodes.push(rich(r.reply))
+  else if (r.pending?.length) nodes.push(rich("Here is what I'll do once you confirm."))
+  else if (r.ticket) nodes.push(rich("I've passed this to a colleague, who will take it from here."))
+  nodes.push(...list.map((c) => cards[c.type]?.(c)).filter(Boolean))
+  // A handoff after a partial success must still say what was done.
+  if (r.ticket && r.reply.startsWith("Done:")) nodes.push(rich(r.reply))
+  if (r.pending?.length) nodes.push(confirmCard(r.pending))
+  if (r.ticket) nodes.push(ticketCard(r.ticket))
+  const next = followUps[list.at(-1)?.type]
+  if (next) {
+    const row = div("suggest", ...next.map((s) => button("pill", s, () => send(s))))
+    nodes.push(row)
+  }
+  return nodes
+}
+
+function setBusy(value) {
+  busy = value
+  for (const node of [$("customer"), $("reset")]) node.disabled = value
+  $("send").disabled = value || !$("text").value.trim()
 }
 
 async function send(text) {
-  add(text, "me")
+  if (busy) return
+  setBusy(true)
+  $("log").querySelector(".hero")?.remove()
+  // A confirmation is only good for the next message, and follow-ups only for the latest answer.
+  $("log").querySelectorAll(".confirm, .suggest").forEach((a) => a.remove())
+  addMine(text)
   $("text").value = ""
-  const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ session, customer: $("customer").value, message: text }) }).then((r) => r.json())
-  add(r.reply, "bot", r.pending)
-  showTrace(r.trace ?? [])
-  loadTickets()
+  const row = div("row", el("span", "step busy", "Working on it…"))
+  $("log").append(row)
+  toBottom()
+  try {
+    const res = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ session, customer: $("customer").value, message: text }) })
+    const r = await res.json()
+    if (!res.ok) row.classList.add("error")
+    row.replaceChildren(...render(r))
+    toShop({ type: "reply", reply: r.reply, ticket: r.ticket })
+  } catch {
+    row.classList.add("error")
+    row.replaceChildren(rich("I couldn't reach the server. Please try again."))
+  }
+  setBusy(false)
+  // Keep the start of a tall answer in view.
+  $("scroll").scrollTop = Math.min($("scroll").scrollHeight, row.offsetTop - 110)
+  $("text").focus({ preventScroll: true })
 }
 
-async function loadTickets() {
-  const list = await fetch("/api/tickets").then((r) => r.json())
-  $("tickets").innerHTML = list.length ? "" : "<small>No tickets yet.</small>"
-  for (const t of list) {
-    const div = document.createElement("div")
-    div.className = "ticket"
-    div.innerHTML = `<b>${esc(t.id)}</b> · ${esc(t.customer_id)} · ${t.status}${t.flagged ? ' · <span class="flag">flagged</span>' : ""}\n${esc(t.summary)}` +
-      (t.requested_actions.length ? `\n<b>Requested:</b> ${t.requested_actions.map((a) => esc(a.summary)).join("; ")}` : "") +
-      (t.result ? `\n<b>Result:</b> ${esc(t.result)}` : "")
-    if (t.status === "open") {
-      const b = document.createElement("button")
-      b.textContent = t.requested_actions.length ? "Approve and run as care-agent" : "Close ticket"
-      b.style.marginTop = "6px"
-      b.onclick = async () => {
-        const r = await fetch(`/api/tickets/${t.id}/approve`, { method: "POST" }).then((r) => r.json())
-        showTrace(r.trace ?? [])
-        loadTickets()
-      }
-      div.appendChild(document.createElement("br"))
-      div.appendChild(b)
-    }
-    $("tickets").appendChild(div)
-  }
+function newChat() {
+  session = newChatId()
+  $("log").replaceChildren(hero())
+  $("text").focus()
 }
 
 async function init() {
   const c = await fetch("/api/config").then((r) => r.json())
-  $("mode").className = `badge ${c.enforced ? "on" : "off"}`
-  $("mode").textContent = c.enforced ? "AgntID enforced" : "DIRECT mode: not enforced"
-  $("meta").textContent = c.llm ? `model ${c.model}` : "LLM not configured"
-  $("customer").innerHTML = c.customers.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")
-  $("chips").innerHTML = ""
-  for (const e of examples) {
-    const b = document.createElement("button")
-    b.type = "button"
-    b.textContent = e
-    b.onclick = () => send(e)
-    $("chips").appendChild(b)
-  }
-  add("Hi, I'm Mira. I can help with your orders: tracking, returns, a problem with a delivery, exchanges, or passing you to a colleague.", "bot")
-  loadTickets()
+  customers = c.customers
+  $("mode").className = `status ${c.enforced ? "on" : "off"}`
+  $("mode").textContent = !c.llm ? "Chat offline: no LLM configured" : c.enforced ? "Protected by AgntID" : "Direct mode: not enforced"
+  $("customer").replaceChildren(...customers.map((x) => new Option(x.name, x.id)))
+  newChat()
+  toShop({ type: "ready" })
 }
 
+addEventListener("message", (e) => {
+  if (!embedded || e.origin !== location.origin || e.source !== parent || e.data.type !== "ask") return
+  if (!busy) return send(e.data.text)
+  $("text").value = e.data.text
+})
+addEventListener("keydown", (e) => { if (e.key === "Escape") toShop({ type: "close" }) })
+
 $("chat").onsubmit = (e) => { e.preventDefault(); if ($("text").value.trim()) send($("text").value.trim()) }
-$("reset").onclick = async () => { await fetch("/api/reset", { method: "POST" }); $("log").innerHTML = ""; showTrace([]); init() }
+$("text").oninput = () => { $("send").disabled = busy || !$("text").value.trim() }
+$("customer").onchange = newChat
+$("reset").onclick = async () => { await fetch("/api/reset", { method: "POST" }); newChat(); toShop({ type: "reset" }) }
 init()
 </script>
 </body>

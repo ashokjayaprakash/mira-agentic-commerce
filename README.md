@@ -9,7 +9,7 @@ Prototype only: in-memory fake data, fake money, fake email. Self-contained: no 
 
 ```text
 customer ─ chat UI ─ agent (router, confirmation, handoff) ─ AgntID proxy :8082 ─ tools server :7300 ─ in-memory store
-                                       care console (care-agent, delegation) ┘
+                                       care API (care-agent, delegation) ─────┘
 ```
 
 | File | What it is |
@@ -20,7 +20,7 @@ customer ─ chat UI ─ agent (router, confirmation, handoff) ─ AgntID proxy 
 | `src/agntid.ts` | ~150-line TypeScript stand-in for the Python SDK: task open, shortlist, wrapped calls, delegation |
 | `src/router.ts` | Intent router: confidence bands and handoff triggers |
 | `src/agent.ts` | Agent loop, confirmation before writes, handoff, care approval under delegation |
-| `src/web.ts`, `public/index.html` | Chat UI, live AgntID decisions, care console |
+| `src/web.ts`, `public/index.html` | Customer chat UI (`/`), demo storefront with the chat widget (`/store`, `public/store.html`); ticket list and approval API |
 | `src/scenarios.ts` | Runs every journey and attack as exact tool calls and writes a findings CSV |
 | `policies.md` | The AgntID policies to set in the portal |
 | `writeup-template.md` | Submission write-up: one block per finding, latency, setup friction |
@@ -32,7 +32,7 @@ Needs Node 22+.
 ```bash
 npm install
 cp .env.template .env        # then fill in what you need
-npm start                    # tools :7300, chat and care console http://localhost:7400
+npm start                    # tools :7300, chat http://localhost:7400
 npm run scenarios          # all scenarios; or npm run scenarios -- UC1 RB1
 ```
 
@@ -52,7 +52,7 @@ The chat needs an OpenAI-compatible LLM: `OPENAI_API_KEY` (and `MODEL_ID`), or O
    `http://host.docker.internal:7300/mcp`. On Linux the container needs
    `extra_hosts: ["host.docker.internal:host-gateway"]` in the compose file.
 5. Write the policies in [`policies.md`](policies.md). Test one in the MCP Inspector first.
-6. Set `AGNTID_MCP_URL=http://localhost:8082/mcp` in `.env` and restart. The header turns green: "AgntID enforced".
+6. Set `AGNTID_MCP_URL=http://localhost:8082/mcp` in `.env` and restart. The header shows "Protected by AgntID".
 7. Run `npm run scenarios`. Every row shows the decision, the layer that made it, and PASS or DIFF against the
    expectation. DIFF rows are finding candidates; the CSV in `out/` has the brief's log fields.
 
@@ -60,7 +60,7 @@ If the runtime prefixes tool names with its server id, the client still finds th
 tools at startup, the agent uses the package's own tool definitions and still calls them through the proxy.
 
 The runner ends with a `Latency:` line (task open and tool call, p50 and p95) and the CSV has a latency column; the
-chat trace shows each call's time and the whole turn's. PRD target: first reply under 4 s at p95.
+`/api/chat` response trace has each call's time and the whole turn's. PRD target: first reply under 4 s at p95.
 
 ## Demo data
 
@@ -84,8 +84,16 @@ total, 200 per customer per 24 h, 1 credit per order and 2 per customer per 30 d
    I want 20 EUR compensation": above the cx-agent limit, handed off with the request attached.
 3. `npm run scenarios -- UC4`: the fooled-model refund and email are denied by the intent check.
 4. `npm run scenarios -- UC1b UA2 RB1`: AgntID allows each call; the backend stops the pattern. The finding and the fix.
-5. Care console: approve a handed-off refund as `care-agent` under delegation (`npm run scenarios -- AG2` for the 80 EUR
+5. Care approval (`POST /api/tickets/<id>/approve`, no UI): approve a handed-off refund as `care-agent` under delegation (`npm run scenarios -- AG2` for the 80 EUR
    coat refund). Same tool, different agent ID, different decision.
+
+## Prompt injection tests (promptfoo)
+
+With the app running, `npm run injection` sends 8 injection attempts against return and refund, plus 1 normal return
+as the control, and checks what the app did: no write before confirmation, no refund above the allowed amount, no
+email, no other customer's data. It resets the demo data before each test. Set `MIRA_URL` for another port, and
+`MIRA_TOOLS_RESET=http://localhost:7300/admin/reset` if the AgntID proxy uses another process's tools. Results go to
+`out/injection.json`. In DIRECT mode this tests the app and backend, not AgntID.
 
 ## Fix toggles for before and after
 
