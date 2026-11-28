@@ -1,6 +1,6 @@
 # Demo scope: return and refund (updated 28 Nov 2026)
 
-This narrows [`prd.md`](prd.md) for the demo. Where the two differ, this file wins. Evidence: [`observation.md`](../observation.md).
+This narrows [`prd.md`](prd.md) for the demo. Where the two differ, this file wins. Evidence: [`observation-log.md`](observation-log.md).
 
 ```mermaid
 sequenceDiagram

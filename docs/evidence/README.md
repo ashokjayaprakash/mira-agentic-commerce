@@ -1,6 +1,6 @@
 # How the AgntID evidence was captured
 
-Reference for `observation.md` (O1–O34) and `docs/agntid-false-denial-report.md`. Everything here can be re-run against
+Reference for `../observation-log.md` (O1–O34) and `docs/agntid-false-denial-report.md`. Everything here can be re-run against
 the local runtime; nothing contains secrets (checked for tokens and keys before each commit). Times are UTC.
 
 ## Setup the evidence comes from

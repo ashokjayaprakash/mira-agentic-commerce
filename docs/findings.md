@@ -4,7 +4,7 @@
 AgntID (`contextual`, `gpt-6-luna`, allow threshold 0.65) · agent `cx-agent` · demo customer `cus_maya` (sample data).
 
 This file is the curated list: AgntID behaviour only, each finding classified, with evidence and steps to reproduce.
-Our own app bugs and fixes are in `../observation.md` (raw log, O1–O39), not here. Capture method:
+Our own app bugs and fixes are in `observation-log.md` (raw log, O1–O39), not here. Capture method:
 `evidence/README.md`. All times UTC.
 
 **Confidence:** *Reproduced* = measured over repeated runs; *Observed* = seen and evidenced, few runs;

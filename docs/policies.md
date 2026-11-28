@@ -1,5 +1,9 @@
 # AgntID policies to configure
 
+> **Original design** for all 11 tools and three agent IDs (`cx-agent`, `care-agent`, `supplier-3p`). The demo
+> narrowed to 5 tools and `cx-agent`; the policy actually used is the refund cap in [`findings.md`](findings.md) (F2).
+> Per-agent rules below cannot be expressed in AgntID today ([`findings.md`](findings.md) F5).
+
 Default deny: a tool or agent with no policy is blocked. Write these in the portal's visual builder first; use Rego
 only for a rule the builder can't express. Parameter names match the tools exactly. Amounts are EUR.
 
