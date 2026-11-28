@@ -26,6 +26,7 @@ export const percentile = (xs: number[], p: number) => {
   return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]
 }
 export type Task = { taskId: string; ok: boolean; reason?: string; shortlist: string[] | null }
+export type TaskContext = { summary?: string; entities?: Record<string, unknown>; threadId?: string }
 export type ToolInfo = { name: string; description?: string; inputSchema: any }
 
 const parseJson = (text: string) => {
@@ -112,11 +113,32 @@ export class Gate {
 
   private toBase = (real: string) => [...this.names.entries()].find(([, r]) => r === real)?.[0] ?? real
 
-  async openTask(agentId: string, userId: string, prompt: string): Promise<Task> {
+  // context: trusted app state for AgntID (SDK ExecutionContext v1, agntid-python src/agntid/context.py). The prompt
+  // stays the customer's own message; earlier turns and known entities go here, never into the prompt.
+  async openTask(agentId: string, userId: string, prompt: string, context: TaskContext = {}): Promise<Task> {
     const taskId = randomUUID()
     if (!this.enforced) return { taskId, ok: true, shortlist: null }
     const started = Date.now()
-    const r = await this.client.callTool({ name: "agntid_task_open", arguments: { task_id: taskId, agent_id: agentId, user_id: userId, prompt } })
+    const execution_context = {
+      version: "1.0",
+      framework: { name: "mira-ts", adapter_version: "0.1.0", capabilities: ["conversation_summary"] },
+      thread_id: context.threadId ?? "",
+      turn_id: taskId,
+      root_task_id: taskId,
+      root_agent_id: agentId,
+      conversation: {
+        summary: (context.summary ?? "").slice(0, 8 * 1024),
+        active_constraints: [],
+        revoked_intent_ids: [],
+        entity_references: { customer_id: userId, ...context.entities },
+      },
+      execution_plan: null,
+      extensions: {},
+    }
+    const r = await this.client.callTool({
+      name: "agntid_task_open",
+      arguments: { task_id: taskId, agent_id: agentId, user_id: userId, prompt, execution_context },
+    })
     timings.open.push(Date.now() - started)
     const body = unwrap(r.structuredContent ?? parseJson(textOf(r))) ?? {}
     const intent = body.intent ?? {}

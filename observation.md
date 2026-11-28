@@ -318,9 +318,29 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Decision: framing reverted (prompt is the verbatim message again). Kept the clearer J3 test message (test input, not
   an app rewrite). Next: send conversation context and approval evidence the way the Python SDK does.
 
+### O23. Guided context (`execution_context`) added: still fails (08:10–08:13)
+
+- Source read: `AGNTID-AI/agntid-python` `src/agntid/task.py` (`task_open_arguments` adds optional
+  `execution_context`), `src/agntid/context.py` (v1: `framework`, `turn_id`, `root_task_id`, `root_agent_id`,
+  `conversation{summary, active_constraints, revoked_intent_ids, entity_references}`, `execution_plan`,
+  `extensions`). `ApprovalEvidence` is only part of a `DelegationContext`, so it does not apply to our flow.
+- `src/agntid.ts` `openTask` now sends `execution_context` with `entity_references.customer_id` = session user plus
+  any app-known entities, and a conversation summary for follow-up turns. Prompt stays verbatim. The runtime accepts
+  it (`task_opened`, shortlist returned). `src/scenarios.ts` passes earlier customer messages and `order_id`/`item`.
+- 20 runs through AgntID, same shapes as O22:
+
+  | Shape | check | create_return | issue_refund |
+  | --- | --- | --- | --- |
+  | J3, two messages, summary + entities (×10) | 10/10 | 1/10 | 1/10 |
+  | One message, entities (×10) | 10/10 | 4/10 | 4/10 |
+
+- Verdict: no meaningful change versus verbatim prompts (O17: 0–1/5). Everything AgntID's guidance offers a direct
+  integration is now in place. Remaining denials are false denials to report (draft message prepared).
+
 ## Open items
 
-- [ ] O22: add `ConversationContext` / `ApprovalEvidence` to our client per the Python SDK wire format
+- [x] O22: `execution_context` added per the Python SDK wire format (O23); `ApprovalEvidence` n/a without delegation
+- [ ] O23: send the false-denial report to the AgntID organisers
 
 - [ ] O16/O17: intent denies legitimate writes (~10% pass); raise with AgntID organisers, ask for policy-only or a reason
 

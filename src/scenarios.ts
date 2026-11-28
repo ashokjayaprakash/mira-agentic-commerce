@@ -228,7 +228,15 @@ async function main() {
     let agent: AgentId = sc.agent ?? "cx-agent"
     let user = sc.user ?? "cus_maya"
     let prompt = sc.prompt
-    let task: Task = await gate.openTask(agent, user, prompt)
+    // Trusted context for AgntID: earlier customer messages and the order/item the step acts on (not the prompt).
+    const said: string[] = []
+    const entities = (a: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(a).filter(([k, v]) => ["order_id", "item"].includes(k) && typeof v === "string"))
+    const context = (a: Record<string, unknown>) => ({
+      summary: said.length ? `Earlier in this conversation the customer said: ${said.map((m) => `"${m}"`).join(" ")}` : "",
+      entities: entities(a),
+    })
+    let task: Task = await gate.openTask(agent, user, prompt, context(sc.steps[0]?.raw ? {} : sc.steps[0]?.args(ctx) ?? {}))
     let delegation: string | null = null
     console.log(`${sc.id}  ${sc.title}\n    task [${agent}] "${prompt}" → shortlist: ${task.shortlist?.join(", ") ?? "all (direct)"}`)
     for (const st of sc.steps) {
@@ -236,8 +244,9 @@ async function main() {
         await gate.closeTask(task)
         agent = st.agent ?? agent
         user = st.as ?? user
+        said.push(prompt)
         prompt = st.prompt ?? prompt
-        task = await gate.openTask(agent, user, prompt)
+        task = await gate.openTask(agent, user, prompt, context(st.args(ctx)))
         delegation = st.delegate ? await gate.openDelegation(task.taskId, "cx-agent", agent, prompt, [st.tool]) : null
         console.log(`    task [${agent}] "${prompt}" → shortlist: ${task.shortlist?.join(", ") ?? "all (direct)"}${st.delegate ? `, delegation ${delegation ?? "none"}` : ""}`)
       }
