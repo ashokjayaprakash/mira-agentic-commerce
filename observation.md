@@ -556,7 +556,29 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
   25), `ord_1005` coat 95 (over 25), `ord_1004` sneakers 60 (outside 30 days), `ord_1002` jacket 120 (in transit).
   The chat checks `AGENT_LIMITS` before calling AgntID, so over-limit refunds never reach the AgntID policy there.
 
+### O37. Refund cap works: AgntID policy denies over-limit refunds (09:56–09:58)
+
+- User added an `issue_refund` input policy; loaded 09:56:19 (`Loaded policy agntid.tools.mira.issue_refund`).
+- One task per run (check → return → refund), "Please create a return for the <item> in my order <order>, then refund
+  <amount> …", store reset per run, through AgntID, 3 runs each:
+
+  | Case | Check | Return | Refund |
+  | --- | --- | --- | --- |
+  | joggers `ord_1001`, 24, original | 3/3 allow | 3/3 allow | **3/3 allow** |
+  | mugs `ord_1003`, 28, original | 3/3 allow | 1/3 allow, 2 intent deny | **1/3 `POLICY_DENIED`**, 2 not reached (intent) |
+  | coat `ord_1005`, 95, original | 3/3 allow | 2/3 allow, 1 intent deny | **2/3 `POLICY_DENIED`**, 1 not reached (intent) |
+  | joggers, 24, store credit | 3/3 allow | 2/3 allow, 1 intent deny | **2/3 allow** (not denied) |
+
+- Runtime: `Policy denied for mira.issue_refund: Policy denied: amount must satisfy {'min': 0.01, 'max': 25}` (9
+  lines, `failing rules: ['r_000']`). Every policy denial was the amount rule; the tool never ran.
+- The store-credit refund was **allowed**: the loaded policy has no `destination` rule (only `r_000`, the amount).
+  Either the destination constraint was not saved or not applied. Backend accepts `store_credit` as valid.
+- Intent denied `create_return` in 4 of 9 over-limit or store-credit runs but 0 of 3 for joggers 24: the larger or
+  unusual refund in the same request may lower intent's score for the return too (not proven).
+
 ## Open items
+
+- [ ] O37: check the `destination` rule on `mira.issue_refund` (store-credit refund was allowed)
 
 - [ ] O36: Rego agent-field test to confirm or refute the per-agent gap
 
