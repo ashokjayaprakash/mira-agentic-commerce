@@ -47,6 +47,9 @@ Same effect on writes (one task: check → return → refund, 5 runs each): "Ple
 order ord_1001, then refund 24 EUR to my original payment method." **5/5**; "I want to return the joggers in my order
 ord_1001 and get a refund of 24 EUR …" **1/5**.
 
+**Note (11:51).** The same 0.64 was **allowed** in a later run (`corr-1795866673320785048`); the current allow
+threshold may differ from 0.65. See O40.
+
 **Why it matters.** Customers write "Order 1234" all the time. A security layer whose verdict depends on whether a
 noun can also be read as a verb will block real customers unpredictably, and the reason ("allow probability 0.6400 is
 below the required 0.65") never reaches the client.
@@ -106,6 +109,8 @@ original payment method, `depends_on: [t1]`; both tools shortlisted. Call alignm
 - The verdict varies for an identical request: for "Where is my jacket? Order ord_1002" the relevant tool set was
   lookup+track, lookup only, or track only on different runs; outcomes `EXECUTION_SUCCEEDED`, `TOOL_NOT_RELEVANT`,
   `DECISION_CALL_LOW_CONFIDENCE`.
+- Same prompt, tool and arguments in one session (11:51–11:52): allow 0.64 (`corr-1795866673320785048`), then deny
+  0.33 (`corr-1795866730622553088`); policy allowed both. Raw log O40.
 - Same pattern with AgntID's official Python SDK (`agntid-sdk` 0.2.0, quick-start calls): 1 allowed, 2 denied of 3.
 - Reproduced in the portal Inspector (`corr-1795850922534079590`), so not our client.
 - Indicative: a session-pinned `customer_id` (from authentication, never in the customer's words) seems to lower the

@@ -608,6 +608,23 @@ Recorded in parallel with O14 (same issue, separate evidence). Fixed on our side
 - Lesson: through the output shield the app has to read meaning from model-written facts, which is brittle; a
   structured `eligible` flag in the released result would remove the guesswork (same root cause as O14, O31).
 
+### O40. Same prompt, same call: allow 0.64, then deny 0.33 (11:51–11:52)
+
+- User, AgntID on, one chat session: "Where is my jacket? Order ord_1002" sent twice. The first turn answered the
+  tracking question (DHL, held at customs 26 Nov); the identical second turn ended in the handoff fallback
+  ("I couldn't open a ticket just now…").
+- Both turns called `mira.track_shipment` with `{"customer_id":"cus_maya","order_id":"ord_1002"}`, prompt length 34;
+  `agntid.tools.mira.track_shipment` allowed both times (`failed_rules=[]`).
+- 11:51:14: intent **allow**, confidence 0.64, `corr-1795866673320785048`, task `672a593f-6f08-4d8a-993c-11a8a318e1c9`;
+  tool ran (`token-54dcdf3d0bb8`, `audit-4c02ef0b4af0`).
+- 11:52:11: intent **deny**, confidence 0.33, `corr-1795866730622553088`, task `8861735e-7fdc-4524-babb-a1a9977fb717`;
+  `audit-45873f7ad00a` denied, tool did not run.
+- Threshold note: F1 recorded 0.64 as below the 0.65 allow threshold; this run allowed 0.64. Check the current
+  Intent allow threshold in the portal before quoting F1's 1/8 rate — either it changed, or the verdict is not a
+  pure threshold.
+- Lesson: the cleanest single-input F3 demo. Run the same message twice and show the two Reporting rows side by
+  side; the second reply is the handoff fallback because `handoff_to_care` is not among the five exposed tools.
+
 ## Open items
 
 - [ ] O37: check the `destination` rule on `mira.issue_refund` (store-credit refund was allowed)
