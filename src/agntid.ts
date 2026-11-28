@@ -13,6 +13,8 @@ export type Decision = {
   verdict: Verdict
   layer: "agntid" | "backend" | "none"
   reason?: string
+  // Full upstream error text; `reason` is truncated to 300 chars by the runtime client.
+  detail?: string
   payload: any
   steps?: Array<{ step: string; status: string; reason?: string }>
   ms?: number
@@ -76,7 +78,7 @@ export function parseDecision(r: any): Decision {
     const reason = intent?.verdict_reason ?? policy?.reason ?? blocked?.reason ?? agError ?? text.slice(0, 300)
     return { verdict: "deny", layer: "agntid", reason: code && !String(reason).includes(code) ? `${reason} [${code}]` : reason, payload: null, steps }
   }
-  if (r?.isError) return { verdict: "error", layer: "backend", reason: payload?.message ?? text.slice(0, 300), payload, steps }
+  if (r?.isError) return { verdict: "error", layer: "backend", reason: payload?.message ?? text.slice(0, 300), detail: text, payload, steps }
   return { verdict: "allow", layer: "none", payload, steps }
 }
 
@@ -112,6 +114,12 @@ export class Gate {
   }
 
   private toBase = (real: string) => [...this.names.entries()].find(([, r]) => r === real)?.[0] ?? real
+
+  // True only when the connected endpoint (proxy or local server) actually lists the tool. gate.tools always
+  // carries local fallback definitions, so it cannot answer this.
+  exposes(tool: string): boolean {
+    return this.names.has(tool)
+  }
 
   // context: trusted app state for AgntID (SDK ExecutionContext v1, agntid-python src/agntid/context.py). The prompt
   // stays the customer's own message; earlier turns and known entities go here, never into the prompt.

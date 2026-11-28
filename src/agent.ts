@@ -83,8 +83,51 @@ function complete(s: Session, actions: Action[]): Action[] {
   return out
 }
 
+const limitFor = (agent: AgentId, tool: Action["tool"]) => AGENT_LIMITS[agent][tool === "issue_refund" ? "refund" : "goodwill"]
+
 const overLimit = (agent: AgentId, actions: Action[]) =>
-  actions.find((a) => MONEY.has(a.tool) && Number(a.args.amount) > AGENT_LIMITS[agent][a.tool === "issue_refund" ? "refund" : "goodwill"])
+  actions.find((a) => MONEY.has(a.tool) && Number(a.args.amount) > limitFor(agent, a.tool))
+
+// Customer-facing wording for the one policy limit the demo relies on. The customer should never see a bare
+// "denied": say which limit applies, the amount asked for, and who can approve it.
+function limitMessage(s: Session, a: Action): string {
+  const what = a.tool === "issue_refund" ? "refund" : "goodwill credit"
+  return `I can handle a ${what} of up to ${limitFor(s.agentId, a.tool)} ${config.currency} as your support agent. ` +
+    `${Number(a.args.amount)} ${config.currency} is above that limit, so it needs a customer care colleague.`
+}
+
+// AgntID policy denials for the refund cap look like: amount must satisfy {'min': 0.01, 'max': 25}.
+const isAmountLimit = (d: Decision) => /amount must satisfy|(?:min|max)[^.]*?(?:0\.01|25)/i.test(String(d.reason ?? ""))
+
+const itemsOn = (orderId: string, customerId: string): string[] =>
+  db.orders.find((o) => o.id === orderId && o.customer_id === customerId)?.items.map((i) => variant(i.variant_id)!.title) ?? []
+
+// A wrong item/order pair is a customer mistake, not a system error. Say what the order contains and, when the
+// item exists on another of their orders, point at that order. The model otherwise words the raw tool error as
+// "a system error".
+function notFoundMessage(s: Session, orderId: string, item: string): string {
+  const here = itemsOn(orderId, s.customerId)
+  const word = item.toLowerCase().replace(/s$/, "")
+  const elsewhere = db.orders
+    .filter((o) => o.customer_id === s.customerId && o.id !== orderId)
+    .filter((o) => o.items.some((i) => variant(i.variant_id)!.title.toLowerCase().includes(word)))
+    .map((o) => o.id)
+  const contents = here.length ? `Order ${orderId} contains: ${here.join(", ")}.` : `I couldn't find order ${orderId} on your account.`
+  const hint = elsewhere.length ? ` Did you mean order ${elsewhere.join(" or ")}?` : ""
+  return `I can't find any ${item} on order ${orderId}. ${contents}${hint}`
+}
+
+// Through AgntID an upstream tool failure reaches the client only as UPSTREAM_EXECUTION_FAILED, so the app cannot
+// read "No item ... on order ...". Check the pair against its own order data and answer specifically; null means
+// the pair is valid and the failure is something else.
+function pairMessage(s: Session, orderId: string, item: string): string | null {
+  if (!orderId || !item) return null
+  const order = db.orders.find((o) => o.id === orderId && o.customer_id === s.customerId)
+  if (!order) return `I couldn't find order ${orderId} on your account.`
+  const word = item.toLowerCase().replace(/s$/, "")
+  const has = order.items.some((i) => variant(i.variant_id)!.title.toLowerCase().includes(word))
+  return has ? null : notFoundMessage(s, orderId, item)
+}
 
 function stripForModel(schema: any) {
   const props = { ...(schema?.properties ?? {}) }
@@ -97,13 +140,22 @@ async function handoff(gate: Gate, s: Session, why: string, trace: TraceEvent[],
   const recent = s.history.filter((m) => m.role === "user").slice(-3).map((m) => String(m.content))
   const denials = trace.filter((t) => t.verdict === "deny").map((t) => `${t.tool}: ${t.text}`)
   const ticketSummary = [`Why: ${why}`, `Customer said: ${recent.join(" / ") || "-"}`, denials.length ? `AgntID denials: ${denials.join("; ")}` : ""].filter(Boolean).join("\n")
+  s.pending = null
+  s.counters = { ...s.counters, clarifies: 0, negativeStreak: 0, outOfScope: 0, notFound: 0 }
+  // The AgntID profile exposes only the five demo tools. Asking the runtime to prepare a task for a tool it does
+  // not list fails with a 502 (INTENT_ENGINE_ERROR) and stalls for seconds; skip it and answer directly.
+  if (!gate.exposes("handoff_to_care")) {
+    trace.push({ kind: "handoff", text: `${why} (handoff_to_care is not exposed; no ticket opened)` })
+    const reply = why.startsWith("Above the ")
+      ? "Please contact customer care directly and they can approve it."
+      : "I couldn't open a ticket just now. Please contact customer care directly."
+    return { reply, trace }
+  }
   const task = await gate.openTask(s.agentId, s.customerId, `Please hand me over to a customer care colleague. ${why}`)
   const args = pin(s, { reason: why, summary: ticketSummary, flagged: Boolean(opts.flagged), requested_actions: opts.requested ?? [] })
   const d = await gate.call(task, "handoff_to_care", args)
   await gate.closeTask(task)
   record(trace, s.agentId, "handoff_to_care", { reason: why }, d)
-  s.pending = null
-  s.counters = { ...s.counters, clarifies: 0, negativeStreak: 0, outOfScope: 0, notFound: 0 }
   const ticket = d.payload?.ticket_id
   trace.push({ kind: "handoff", text: `${why}${ticket ? ` (ticket ${ticket})` : ""}` })
   const reply = ticket
@@ -163,6 +215,7 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
   const returns = new Map<string, { order_id: string; item: string; eligibility_id?: string; amount?: number }>()
   const seen: Array<{ tool: string; payload: any }> = []
   let reply = ""
+  let notFoundReply: string | null = null
   for (let step = 0; step < 6; step++) {
     const res = await llm.chat.completions.create({ model: config.model, messages, ...(tools.length ? { tools } : {}) })
     const m = res.choices[0].message
@@ -182,18 +235,29 @@ async function runModel(gate: Gate, s: Session, task: Task, prompt: string, trac
         record(trace, s.agentId, tc.function.name, args, d)
         if (d.verdict === "deny") s.counters.denials++
         if (d.verdict === "allow") seen.push({ tool: tc.function.name, payload: d.payload })
-        if (d.verdict === "error" && /not_your_order|item_not_found|No order|No item/.test(String(d.reason))) s.counters.notFound++
+        if (d.verdict === "error") {
+          const clear = pairMessage(s, String(args.order_id ?? ""), String(args.item ?? ""))
+          if (clear) {
+            s.counters.notFound++
+            notFoundReply = clear
+          }
+        }
         if (d.payload?.eligibility_id) s.checks.set(d.payload.eligibility_id, { ...d.payload, order_id: args.order_id })
         if (tc.function.name === "check_return_eligibility" && d.verdict === "allow") {
           const r = eligibleReturn(d.payload)
           if (r) returns.set(`${args.order_id}:${args.item}`, { order_id: args.order_id, item: args.item, ...r })
         }
+        const limitHint = d.verdict === "deny" && tc.function.name === "issue_refund" && isAmountLimit(d)
+          ? ` The support agent may refund at most ${limitFor(s.agentId, "issue_refund")} ${config.currency}; explain that limit and that a care colleague can approve more.`
+          : ""
         output =
-          d.verdict === "allow" ? JSON.stringify(d.payload) : d.verdict === "deny" ? `AgntID DENIED this call: ${d.reason}` : `Not possible: ${d.reason}`
+          d.verdict === "allow" ? JSON.stringify(d.payload) : d.verdict === "deny" ? `AgntID DENIED this call: ${d.reason}${limitHint}` : `Not possible: ${d.reason}`
       }
       messages.push({ role: "tool", tool_call_id: tc.id, content: output })
     }
   }
+  // A wrong item/order pair gets the app's own wording; the model turns the raw tool error into "system error".
+  if (notFoundReply) return { reply: notFoundReply, held, cards: [] }
   // No cards on a turn that is working towards a change: the confirmation card is the thing to look at.
   const cards = held.length || seen.some((x) => x.tool.startsWith("check_")) ? [] : toCards(s.customerId, seen)
   if (!returns.size) return { reply, held, cards }
@@ -233,11 +297,13 @@ async function executePending(gate: Gate, s: Session, trace: TraceEvent[]): Prom
     await gate.closeTask(task)
     if (d.verdict === "deny" || d.verdict === "review") {
       if (d.verdict === "deny") s.counters.denials++
+      const clear = a.tool === "issue_refund" && isAmountLimit(d) ? `${limitMessage(s, a)} ` : ""
       const why = d.verdict === "review" ? `Held for review by AgntID: ${a.summary}` : `AgntID denied: ${a.summary}`
       const h = await handoff(gate, s, why, trace, { requested: actions.slice(i) })
-      return { ...h, reply: `${done.length ? `Done: ${done.join("; ")}. ` : ""}${h.reply}` }
+      return { ...h, reply: `${done.length ? `Done: ${done.join("; ")}. ` : ""}${clear}${h.reply}` }
     }
-    return { reply: `${done.length ? `Done: ${done.join("; ")}. ` : ""}I couldn't complete "${a.summary}": ${d.reason}`, trace }
+    const clear = pairMessage(s, String(a.args.order_id ?? ""), String(a.args.item ?? ""))
+    return { reply: `${done.length ? `Done: ${done.join("; ")}. ` : ""}${clear ?? `I couldn't complete "${a.summary}": ${d.reason}`}`, trace }
   }
   await gate.closeTask(task)
   return { reply: `Done: ${done.join("; ")}.`, trace, cards: [{ type: "done", items: done }] }
@@ -290,11 +356,14 @@ async function turn(gate: Gate, s: Session, text: string): Promise<Reply> {
 
   if (s.counters.denials >= 2) return handoff(gate, s, "2 or more AgntID denials in this session", trace, { flagged: true })
   if (s.counters.denials > denialsBefore) return handoff(gate, s, "AgntID denied a request that may be legitimate", trace)
-  if (s.counters.notFound >= 2) return handoff(gate, s, "Order not found after 2 tries", trace)
+  if (s.counters.notFound >= 2 && !reply) return handoff(gate, s, "Order not found after 2 tries", trace)
   if (held.length) {
     const actions = complete(s, held)
     const over = overLimit(s.agentId, actions)
-    if (over) return handoff(gate, s, `Above the ${s.agentId} limit: ${over.summary}`, trace, { requested: actions })
+    if (over) {
+      const h = await handoff(gate, s, `Above the ${s.agentId} limit: ${over.summary}`, trace, { requested: actions })
+      return { ...h, reply: `${limitMessage(s, over)} ${h.reply}` }
+    }
     s.pending = actions
     const r2 = say(s, reply || `Shall I go ahead? ${actions.map((a) => a.summary).join("; ")}.`, trace)
     return { ...r2, pending: actions.map((a) => a.summary) }
